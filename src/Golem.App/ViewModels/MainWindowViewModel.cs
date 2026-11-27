@@ -4,6 +4,7 @@ using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Golem.App.Localization;
+using Golem.App.Services;
 using Golem.Core.Models;
 using Golem.Core.Providers;
 using Golem.Core.Services;
@@ -29,6 +30,18 @@ public partial class MainWindowViewModel : ViewModelBase
 
         // El idioma se aplica antes de crear nada que muestre texto.
         Loc.Instance.SetLanguage(_settings.Language);
+
+        ModelManager = new ModelManagerViewModel(Http);
+        ModelManager.ModelsChanged += connection =>
+        {
+            if (connection.Id == SelectedConnection?.Id) _ = RefreshModelsAsync();
+        };
+
+        PendingAttachments.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasPendingAttachments));
+            SendCommand.NotifyCanExecuteChanged();
+        };
         _statusText = Loc.T("StatusNotConnected");
 
         foreach (var connection in _settings.Connections)
@@ -201,6 +214,9 @@ public partial class MainWindowViewModel : ViewModelBase
             text.AppendLine();
             text.AppendLine(message.IsUser ? $"### {Loc.T("ExportYou")}" : "### Golem");
             text.AppendLine();
+            foreach (var attachment in message.Attachments)
+                text.AppendLine($"📎 `{attachment.Name}`");
+            if (message.HasAttachments) text.AppendLine();
             text.AppendLine(message.Content.Trim());
         }
 
@@ -401,6 +417,50 @@ public partial class MainWindowViewModel : ViewModelBase
         SelectedConnection = choice.Connection;
     }
 
+    // ───────────────────────── Adjuntos ─────────────────────────
+
+    public ObservableCollection<Attachment> PendingAttachments { get; } = new();
+    public bool HasPendingAttachments => PendingAttachments.Count > 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAttachmentError))]
+    private string? _attachmentError;
+
+    public bool HasAttachmentError => !string.IsNullOrEmpty(AttachmentError);
+
+    /// <summary>Lee los archivos elegidos y los deja listos para enviar con el próximo mensaje.</summary>
+    public async Task AddAttachmentsAsync(IEnumerable<string> paths)
+    {
+        var errors = new List<string>();
+        foreach (var path in paths)
+        {
+            try
+            {
+                var attachment = await Task.Run(() => AttachmentReader.Read(path));
+                PendingAttachments.Add(attachment);
+            }
+            catch (Exception ex)
+            {
+                errors.Add(Loc.T("AttachError", Path.GetFileName(path),
+                    ex is NotSupportedException ? Loc.T("AttachNotText") : ex.Message));
+            }
+        }
+        AttachmentError = errors.Count == 0 ? null : string.Join("\n", errors);
+    }
+
+    /// <summary>Copia la última respuesta de Golem (Ctrl+Shift+C).</summary>
+    public void CopyLastResponse()
+    {
+        var last = SelectedConversation?.Messages.LastOrDefault(m => m.IsAssistant && !m.IsStreaming);
+        last?.CopyCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    private void RemoveAttachment(Attachment? attachment)
+    {
+        if (attachment is not null) PendingAttachments.Remove(attachment);
+    }
+
     // ───────────────────────── Chat ─────────────────────────
 
     [ObservableProperty]
@@ -414,7 +474,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private bool CanSend() =>
         !IsBusy
-        && !string.IsNullOrWhiteSpace(InputText)
+        && (!string.IsNullOrWhiteSpace(InputText) || PendingAttachments.Count > 0)
         && SelectedConnection is not null
         && !string.IsNullOrEmpty(SelectedModel);
 
@@ -422,16 +482,22 @@ public partial class MainWindowViewModel : ViewModelBase
     private async Task SendAsync()
     {
         var text = InputText.Trim();
-        if (text.Length == 0 || SelectedConnection is null || string.IsNullOrEmpty(SelectedModel)) return;
+        if ((text.Length == 0 && PendingAttachments.Count == 0)
+            || SelectedConnection is null || string.IsNullOrEmpty(SelectedModel)) return;
 
         if (SelectedConversation is null) NewConversation();
         var conversation = SelectedConversation!;
         var connection = SelectedConnection;
         var model = SelectedModel;
 
+        var attachments = PendingAttachments.ToList();
+        PendingAttachments.Clear();
+        AttachmentError = null;
         InputText = string.Empty;
-        conversation.Messages.Add(new MessageViewModel(ChatRole.User, text));
-        if (conversation.HasDefaultTitle) conversation.Title = MakeTitle(text);
+
+        conversation.Messages.Add(new MessageViewModel(ChatRole.User, text, attachments: attachments));
+        if (conversation.HasDefaultTitle)
+            conversation.Title = MakeTitle(text.Length > 0 ? text : attachments[0].Name);
 
         await GenerateReplyAsync(conversation, connection, model);
     }
@@ -565,10 +631,29 @@ public partial class MainWindowViewModel : ViewModelBase
             history.Add(new ChatMessage(ChatRole.System, _settings.SystemPrompt));
 
         history.AddRange(conversation.Messages
-            .Where(m => !m.IsError && !m.IsStreaming && !string.IsNullOrEmpty(m.Content))
-            .Select(m => m.ToModel()));
+            .Where(m => !m.IsError && !m.IsStreaming && (!string.IsNullOrEmpty(m.Content) || m.HasAttachments))
+            .Select(m => new ChatMessage(m.Role, ComposeForModel(m))));
 
         return history;
+    }
+
+    /// <summary>Texto que recibe la IA: el contenido de cada adjunto seguido del mensaje.</summary>
+    private static string ComposeForModel(MessageViewModel message)
+    {
+        if (!message.HasAttachments) return message.Content;
+
+        var text = new StringBuilder();
+        foreach (var attachment in message.Attachments)
+        {
+            text.AppendLine(Loc.T("AttachmentHeader", attachment.Name));
+            text.AppendLine("```");
+            text.AppendLine(attachment.Content);
+            if (attachment.Truncated) text.AppendLine(Loc.T("AttachmentTruncated"));
+            text.AppendLine("```");
+            text.AppendLine();
+        }
+        text.Append(message.Content);
+        return text.ToString();
     }
 
     private void MoveToTop(ConversationViewModel conversation)
@@ -617,8 +702,75 @@ public partial class MainWindowViewModel : ViewModelBase
         EditTemperature = _settings.Temperature;
         EditLanguage = Loc.OptionFor(Loc.Instance.Language);
         SettingsTabIndex = 0;
+        ModelManager.Load(Connections, SelectedConnection);
         IsSettingsOpen = true;
     }
+
+    /// <summary>Abre Ajustes directamente en la pestaña "Modelos" (desde el menú del robot).</summary>
+    [RelayCommand]
+    private void OpenModelManager()
+    {
+        ModelChosen?.Invoke(this, EventArgs.Empty);
+        OpenSettings();
+        SettingsTabIndex = 2;
+    }
+
+    public ModelManagerViewModel ModelManager { get; }
+
+    // ───────────────────────── Actualizaciones ─────────────────────────
+
+    public static Version CurrentVersion { get; } =
+        typeof(MainWindowViewModel).Assembly.GetName().Version ?? new Version(0, 0, 0);
+
+    public string CurrentVersionLabel => Loc.T("CurrentVersion", $"{CurrentVersion.Major}.{CurrentVersion.Minor}.{Math.Max(CurrentVersion.Build, 0)}");
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckUpdatesCommand))]
+    private bool _isCheckingUpdates;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdateStatus))]
+    private string? _updateStatus;
+
+    public bool HasUpdateStatus => !string.IsNullOrEmpty(UpdateStatus);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdate))]
+    private UpdateInfo? _availableUpdate;
+
+    public bool HasUpdate => AvailableUpdate is { IsNewer: true };
+    public string UpdateButtonText => AvailableUpdate is null ? string.Empty : Loc.T("UpdateDownload", AvailableUpdate.LatestTag);
+
+    partial void OnAvailableUpdateChanged(UpdateInfo? value) => OnPropertyChanged(nameof(UpdateButtonText));
+
+    private bool CanCheckUpdates() => !IsCheckingUpdates;
+
+    [RelayCommand(CanExecute = nameof(CanCheckUpdates))]
+    private async Task CheckUpdatesAsync()
+    {
+        IsCheckingUpdates = true;
+        AvailableUpdate = null;
+        UpdateStatus = Loc.T("CheckingUpdates");
+
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var update = await UpdateChecker.CheckAsync(Http, CurrentVersion, timeout.Token);
+            AvailableUpdate = update;
+            UpdateStatus = update.IsNewer ? Loc.T("UpdateAvailable", update.LatestTag) : Loc.T("UpToDate");
+        }
+        catch (Exception ex)
+        {
+            UpdateStatus = Loc.T("UpdateFailed", ex is OperationCanceledException ? "timeout" : ex.Message);
+        }
+        finally
+        {
+            IsCheckingUpdates = false;
+        }
+    }
+
+    [RelayCommand]
+    private Task OpenUpdateAsync() => LinkHelper.OpenAsync(AvailableUpdate?.ReleaseUrl ?? UpdateChecker.ReleasesUrl);
 
     [RelayCommand]
     private void CancelSettings() => IsSettingsOpen = false;

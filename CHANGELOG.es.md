@@ -9,6 +9,25 @@ Todos los cambios relevantes de Golem se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.5.0] - 2026-11-27
+
+### Añadido
+
+- **Gestor de modelos de Ollama**: nueva pestaña Modelos en Ajustes para descargar modelos con
+  barra de progreso (cancelable), ver sugerencias populares y borrar los instalados con
+  confirmación. También accesible desde el menú del robot con "Gestionar modelos…".
+- **Archivos adjuntos**: adjunta archivos de texto, código, JSON, CSV o PDF con el botón del clip,
+  `Ctrl+O` o arrastrándolos a la ventana. Su contenido se envía al modelo junto con el mensaje, y
+  los archivos muy grandes se recortan para proteger el contexto.
+- **Buscar actualizaciones**: Ajustes → General muestra la versión instalada y un botón para
+  comprobar si hay versiones nuevas en GitHub.
+- **Atajos de teclado**: `Ctrl+N`, `Ctrl+F`, `Ctrl+O`, `Ctrl+,`, `Ctrl+Shift+C` y `Esc`,
+  listados en Ajustes → General.
+
+### Cambiado
+
+- El texto de los PDF se extrae con [PdfPig](https://github.com/UglyToad/PdfPig).
+
 ## [0.4.0] - 2026-11-27
 
 ### Añadido
@@ -95,6 +114,7 @@ independiente del motor y centrado en la privacidad.
 - Se fuerza `Tmds.DBus.Protocol` 0.21.3 para corregir la vulnerabilidad
   [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) heredada de Avalonia.
 
+[0.5.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.2.0

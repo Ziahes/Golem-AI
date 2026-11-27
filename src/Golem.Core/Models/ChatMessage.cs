@@ -13,6 +13,9 @@ public sealed class ChatMessage
     /// <summary>Duración total de la respuesta en segundos (solo respuestas de la IA).</summary>
     public double? DurationSeconds { get; set; }
 
+    /// <summary>Archivos adjuntos al mensaje (su texto se envía a la IA junto al mensaje).</summary>
+    public List<Attachment>? Attachments { get; set; }
+
     public ChatMessage()
     {
     }

@@ -22,12 +22,15 @@ Tus conversaciones no salen de tu máquina.
 - 🔌 **Varios motores**: Ollama, LM Studio, llama.cpp, LocalAI, vLLM, KoboldCpp, Jan, text-generation-webui…
 - 🧠 **Selector de motores y modelos**: con un clic ves todos los motores, su estado y sus modelos instalados.
 - 🟢 **Indicador de conexión**: siempre sabes si Golem está conectado.
+- 📦 **Gestor de modelos de Ollama**: descarga y borra modelos sin tocar la terminal.
+- 📎 **Archivos adjuntos**: envía texto, código y PDF al modelo, o simplemente arrástralos.
 - ⚡ **Respuestas en tiempo real** (streaming) con botón para **detener** la generación.
 - 📝 **Respuestas enriquecidas**: Markdown, tablas y bloques de código resaltados con botón de copiar.
 - ✏️ **Editar, copiar y regenerar** mensajes, con estadísticas de velocidad en cada respuesta.
 - 💬 **Historial de conversaciones** guardado en disco, con buscador, renombrar, duplicar y exportar a Markdown.
 - 🌍 **Bilingüe**: interfaz en español e inglés, con cambio de idioma al instante.
-- ⚙️ **Ajustes**: conexiones ilimitadas, instrucciones del sistema y temperatura.
+- ⚙️ **Ajustes**: conexiones ilimitadas, instrucciones del sistema, temperatura y búsqueda de actualizaciones.
+- ⌨️ **Atajos de teclado** para todo lo que haces a menudo.
 - 🪨 **Interfaz oscura** de piedra y runas, hecha con Avalonia.
 
 ## 📥 Descarga

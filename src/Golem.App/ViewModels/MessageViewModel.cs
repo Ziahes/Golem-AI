@@ -9,15 +9,17 @@ namespace Golem.App.ViewModels;
 /// <summary>Un mensaje tal y como se muestra en el chat.</summary>
 public partial class MessageViewModel : ViewModelBase
 {
-    public MessageViewModel(ChatRole role, string content, DateTime? createdAt = null)
+    public MessageViewModel(ChatRole role, string content, DateTime? createdAt = null,
+        IReadOnlyList<Attachment>? attachments = null)
     {
         Role = role;
         _content = content;
         CreatedAt = createdAt ?? DateTime.Now;
+        Attachments = attachments ?? [];
     }
 
     public MessageViewModel(ChatMessage model)
-        : this(model.Role, model.Content, model.CreatedAt)
+        : this(model.Role, model.Content, model.CreatedAt, model.Attachments)
     {
         _tokensPerSecond = model.TokensPerSecond;
         _durationSeconds = model.DurationSeconds;
@@ -25,6 +27,10 @@ public partial class MessageViewModel : ViewModelBase
 
     public ChatRole Role { get; }
     public DateTime CreatedAt { get; }
+
+    /// <summary>Archivos adjuntos (solo mensajes del usuario).</summary>
+    public IReadOnlyList<Attachment> Attachments { get; }
+    public bool HasAttachments => Attachments.Count > 0;
 
     public bool IsUser => Role == ChatRole.User;
     public bool IsAssistant => Role == ChatRole.Assistant;
@@ -121,6 +127,7 @@ public partial class MessageViewModel : ViewModelBase
     {
         CreatedAt = CreatedAt,
         TokensPerSecond = TokensPerSecond,
-        DurationSeconds = DurationSeconds
+        DurationSeconds = DurationSeconds,
+        Attachments = HasAttachments ? Attachments.ToList() : null
     };
 }

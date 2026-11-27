@@ -9,6 +9,25 @@ All notable changes to Golem are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-11-27
+
+### Added
+
+- **Ollama model manager**: a new Models tab in Settings to download models with a progress
+  bar (cancellable), browse popular suggestions and delete installed models after confirmation.
+  Also reachable from the robot menu via "Manage models…".
+- **File attachments**: attach text, code, JSON, CSV or PDF files with the paperclip button,
+  `Ctrl+O` or by dragging them onto the window. Their content is sent to the model along with
+  the message, and large files are truncated to protect the context.
+- **Update checker**: Settings → General shows the installed version and a "Check for updates"
+  button that looks for new releases on GitHub.
+- **Keyboard shortcuts**: `Ctrl+N`, `Ctrl+F`, `Ctrl+O`, `Ctrl+,`, `Ctrl+Shift+C` and `Esc`,
+  listed in Settings → General.
+
+### Changed
+
+- PDF text is extracted with [PdfPig](https://github.com/UglyToad/PdfPig).
+
 ## [0.4.0] - 2026-11-27
 
 ### Added
@@ -92,6 +111,7 @@ for local AI models.
 - `Tmds.DBus.Protocol` is pinned to 0.21.3 to fix vulnerability
   [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) inherited from Avalonia.
 
+[0.5.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.2.0

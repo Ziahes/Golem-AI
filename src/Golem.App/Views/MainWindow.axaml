@@ -5,6 +5,7 @@
         xmlns:models="using:Golem.Core.Models"
         xmlns:i18n="using:Golem.App.Localization"
         xmlns:md="using:Golem.App.Markdown"
+        xmlns:sys="using:System"
         x:Class="Golem.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Golem"
@@ -42,6 +43,7 @@
                   Command="{Binding NewConversationCommand}" />
 
           <TextBox DockPanel.Dock="Top"
+                   x:Name="SearchBox"
                    Classes="search"
                    Margin="0,0,0,10"
                    Watermark="{i18n:T SearchWatermark}"
@@ -144,6 +146,28 @@
                                FontStyle="Italic"
                                Text="{i18n:T Thinking}"
                                IsVisible="{Binding ShowThinking}" />
+                    <!-- Adjuntos del mensaje -->
+                    <ItemsControl ItemsSource="{Binding Attachments}"
+                                  Margin="0,0,0,6"
+                                  IsVisible="{Binding HasAttachments}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:Attachment">
+                          <Border Classes="chip">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <PathIcon Width="12" Height="12" Foreground="{DynamicResource RuneBrush}"
+                                        Data="M16.5 6 V17.5 A4 4 0 0 1 8.5 17.5 V5 A2.5 2.5 0 0 1 13.5 5 V15.5 A1 1 0 0 1 11.5 15.5 V6 H10 V15.5 A2.5 2.5 0 0 0 15 15.5 V5 A4 4 0 0 0 7 5 V17.5 A5.5 5.5 0 0 0 18 17.5 V6 Z" />
+                              <TextBlock FontSize="12" VerticalAlignment="Center" Text="{Binding Name}" />
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
                     <!-- Mensajes del usuario: texto tal cual -->
                     <SelectableTextBlock Text="{Binding Content}"
                                          TextWrapping="Wrap"
@@ -275,8 +299,42 @@
 
         <!-- Entrada de texto: cápsula con el botón dentro -->
         <Border Grid.Row="1" Padding="24,8,24,18">
-          <Border Classes="composer" MaxWidth="900">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+          <StackPanel MaxWidth="900" Spacing="6">
+          <!-- Error al leer un adjunto -->
+          <TextBlock Foreground="{DynamicResource DangerBrush}"
+                     FontSize="12"
+                     TextWrapping="Wrap"
+                     Margin="12,0"
+                     Text="{Binding AttachmentError}"
+                     IsVisible="{Binding HasAttachmentError}" />
+
+          <!-- Archivos listos para enviar -->
+          <ItemsControl ItemsSource="{Binding PendingAttachments}"
+                        Margin="6,0"
+                        IsVisible="{Binding HasPendingAttachments}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="models:Attachment">
+                <Border Classes="chip">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Width="12" Height="12" Foreground="{DynamicResource RuneBrush}"
+                              Data="M16.5 6 V17.5 A4 4 0 0 1 8.5 17.5 V5 A2.5 2.5 0 0 1 13.5 5 V15.5 A1 1 0 0 1 11.5 15.5 V6 H10 V15.5 A2.5 2.5 0 0 0 15 15.5 V5 A4 4 0 0 0 7 5 V17.5 A5.5 5.5 0 0 0 18 17.5 V6 Z" />
+                    <TextBlock FontSize="12" VerticalAlignment="Center" Text="{Binding Name}" />
+                    <Button Classes="ghost" Padding="4,0" FontSize="11" Content="✕"
+                            Command="{ReflectionBinding $parent[Window].DataContext.RemoveAttachmentCommand}"
+                            CommandParameter="{Binding}" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Border Classes="composer">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
               <!-- Runa ámbar -->
               <Viewbox Grid.Column="0" Width="16" Height="16" Margin="0,0,12,0" VerticalAlignment="Center">
                 <Path Stroke="{DynamicResource RuneBrush}"
@@ -298,8 +356,19 @@
                        Watermark="{i18n:T InputWatermark}"
                        Text="{Binding InputText}" />
 
-              <!-- Botón del robot: elegir motor y modelo -->
+              <!-- Botón del clip: adjuntar archivos -->
               <Button Grid.Column="2"
+                      x:Name="AttachButton"
+                      Classes="ghost round"
+                      Margin="8,0,0,0"
+                      VerticalAlignment="Bottom"
+                      ToolTip.Tip="{i18n:T Attach}">
+                <PathIcon Width="18" Height="18"
+                          Data="M16.5 6 V17.5 A4 4 0 0 1 8.5 17.5 V5 A2.5 2.5 0 0 1 13.5 5 V15.5 A1 1 0 0 1 11.5 15.5 V6 H10 V15.5 A2.5 2.5 0 0 0 15 15.5 V5 A4 4 0 0 0 7 5 V17.5 A5.5 5.5 0 0 0 18 17.5 V6 Z" />
+              </Button>
+
+              <!-- Botón del robot: elegir motor y modelo -->
+              <Button Grid.Column="3"
                       x:Name="ModelButton"
                       Classes="ghost round"
                       Margin="8,0,0,0"
@@ -315,6 +384,12 @@
                                    Classes="section"
                                    Margin="10,6,10,4"
                                    Text="{i18n:T PickerTitle}" />
+                        <Button DockPanel.Dock="Bottom"
+                                Classes="model-option"
+                                Margin="0,6,0,0"
+                                Foreground="{DynamicResource RuneBrush}"
+                                Content="{i18n:T ManageModels}"
+                                Command="{Binding OpenModelManagerCommand}" />
                         <ScrollViewer MaxHeight="420">
                           <ItemsControl ItemsSource="{Binding ModelGroups}">
                             <ItemsControl.ItemTemplate>
@@ -356,7 +431,7 @@
                 </Button.Flyout>
               </Button>
 
-              <Button Grid.Column="3"
+              <Button Grid.Column="4"
                       Classes="rune round"
                       Margin="8,0,0,0"
                       VerticalAlignment="Bottom"
@@ -367,7 +442,7 @@
                           Data="M12 3 L4.5 10.5 L6.6 12.6 L10.5 8.7 L10.5 21 L13.5 21 L13.5 8.7 L17.4 12.6 L19.5 10.5 Z" />
               </Button>
 
-              <Button Grid.Column="3"
+              <Button Grid.Column="4"
                       Classes="danger round"
                       Margin="8,0,0,0"
                       VerticalAlignment="Bottom"
@@ -378,6 +453,7 @@
               </Button>
             </Grid>
           </Border>
+          </StackPanel>
         </Border>
       </Grid>
     </Grid>
@@ -428,6 +504,41 @@
                   <ComboBox MinWidth="200"
                             ItemsSource="{x:Static i18n:Loc.Languages}"
                             SelectedItem="{Binding EditLanguage}" />
+
+                  <TextBlock Classes="section" Text="{i18n:T SectionUpdates}" />
+                  <TextBlock Classes="muted" Margin="0,0,0,8" Text="{Binding CurrentVersionLabel}" />
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Classes="stone"
+                            Content="{i18n:T CheckUpdates}"
+                            Command="{Binding CheckUpdatesCommand}" />
+                    <Button Classes="rune"
+                            Content="{Binding UpdateButtonText}"
+                            IsVisible="{Binding HasUpdate}"
+                            Command="{Binding OpenUpdateCommand}" />
+                  </StackPanel>
+                  <TextBlock Margin="0,8,0,0"
+                             FontSize="13"
+                             TextWrapping="Wrap"
+                             Text="{Binding UpdateStatus}"
+                             IsVisible="{Binding HasUpdateStatus}" />
+
+                  <TextBlock Classes="section" Text="{i18n:T SectionShortcuts}" />
+                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                    <Border Grid.Row="0" Classes="kbd"><TextBlock Text="Enter" /></Border>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Classes="muted" VerticalAlignment="Center" Margin="0,0,0,6" Text="{i18n:T ShortcutSend}" />
+                    <Border Grid.Row="1" Classes="kbd"><TextBlock Text="Ctrl + N" /></Border>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="muted" VerticalAlignment="Center" Margin="0,0,0,6" Text="{i18n:T ShortcutNew}" />
+                    <Border Grid.Row="2" Classes="kbd"><TextBlock Text="Ctrl + F" /></Border>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Classes="muted" VerticalAlignment="Center" Margin="0,0,0,6" Text="{i18n:T ShortcutSearch}" />
+                    <Border Grid.Row="3" Classes="kbd"><TextBlock Text="Ctrl + O" /></Border>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Classes="muted" VerticalAlignment="Center" Margin="0,0,0,6" TextWrapping="Wrap" Text="{i18n:T ShortcutAttach}" />
+                    <Border Grid.Row="4" Classes="kbd"><TextBlock Text="Ctrl + ," /></Border>
+                    <TextBlock Grid.Row="4" Grid.Column="1" Classes="muted" VerticalAlignment="Center" Margin="0,0,0,6" Text="{i18n:T ShortcutSettings}" />
+                    <Border Grid.Row="5" Classes="kbd"><TextBlock Text="Ctrl + Shift + C" /></Border>
+                    <TextBlock Grid.Row="5" Grid.Column="1" Classes="muted" VerticalAlignment="Center" Margin="0,0,0,6" Text="{i18n:T ShortcutCopyLast}" />
+                    <Border Grid.Row="6" Classes="kbd"><TextBlock Text="Esc" /></Border>
+                    <TextBlock Grid.Row="6" Grid.Column="1" Classes="muted" VerticalAlignment="Center" Margin="0,0,0,6" Text="{i18n:T ShortcutEscape}" />
+                  </Grid>
                 </StackPanel>
               </ScrollViewer>
             </TabItem>
@@ -490,6 +601,122 @@
               </ScrollViewer>
             </TabItem>
 
+            <!-- Modelos (Ollama) -->
+            <TabItem Header="{i18n:T TabModels}">
+              <ScrollViewer Padding="8,12,8,16">
+                <Panel DataContext="{Binding ModelManager}">
+                <StackPanel x:DataType="vm:ModelManagerViewModel">
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,10" Text="{i18n:T ModelsHelp}" />
+
+                  <TextBlock Classes="muted" TextWrapping="Wrap"
+                             Text="{i18n:T ModelsNoOllama}"
+                             IsVisible="{Binding !HasOllama}" />
+
+                  <StackPanel IsVisible="{Binding HasOllama}">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <TextBlock Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0"
+                                 Text="{i18n:T ModelsConnection}" />
+                      <ComboBox Grid.Column="1" MinWidth="200"
+                                ItemsSource="{Binding OllamaConnections}"
+                                SelectedItem="{Binding SelectedConnection}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="models:ConnectionProfile">
+                            <TextBlock Text="{Binding Name}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <Button Grid.Column="2" Classes="stone" Margin="10,0,0,0"
+                              Content="{i18n:T Refresh}"
+                              Command="{Binding RefreshCommand}" />
+                    </Grid>
+
+                    <!-- Descargar -->
+                    <TextBlock Classes="section" Text="{i18n:T ModelsDownload}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBox Grid.Column="0"
+                               Watermark="{i18n:T ModelsPullWatermark}"
+                               Text="{Binding PullName}" />
+                      <Button Grid.Column="1" Classes="rune" Margin="10,0,0,0"
+                              Content="{i18n:T ModelsPull}"
+                              IsVisible="{Binding !IsPulling}"
+                              Command="{Binding PullCommand}" />
+                      <Button Grid.Column="1" Classes="danger" Margin="10,0,0,0"
+                              Content="{i18n:T Cancel}"
+                              IsVisible="{Binding IsPulling}"
+                              Command="{Binding CancelPullCommand}" />
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+                      <TextBlock Classes="muted" VerticalAlignment="Center" Text="{i18n:T ModelsSuggestions}" />
+                      <ItemsControl ItemsSource="{x:Static vm:ModelManagerViewModel.Suggestions}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <WrapPanel />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="sys:String">
+                            <Button Classes="ghost" Padding="8,2" FontSize="12"
+                                    Content="{Binding}"
+                                    Command="{ReflectionBinding $parent[TabItem].DataContext.ModelManager.UseSuggestionCommand}"
+                                    CommandParameter="{Binding}" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+
+                    <Button Classes="ghost" Padding="0,4" Margin="0,4,0,0" FontSize="12"
+                            Foreground="{DynamicResource RuneBrush}"
+                            Content="{i18n:T ModelsCatalog}"
+                            Command="{Binding OpenCatalogCommand}" />
+
+                    <ProgressBar Margin="0,10,0,0" Height="6" Minimum="0" Maximum="100"
+                                 Value="{Binding PullPercent}"
+                                 IsIndeterminate="{Binding !PullHasPercent}"
+                                 IsVisible="{Binding IsPulling}" />
+                    <TextBlock Margin="0,6,0,0" FontSize="13" TextWrapping="Wrap"
+                               Text="{Binding PullStatus}"
+                               IsVisible="{Binding HasPullStatus}" />
+
+                    <!-- Instalados -->
+                    <TextBlock Classes="section" Text="{i18n:T ModelsInstalled}" />
+                    <TextBlock Classes="muted" Text="{i18n:T ModelsLoading}" IsVisible="{Binding IsLoading}" />
+                    <TextBlock Classes="muted" Text="{Binding ListMessage}" IsVisible="{Binding HasListMessage}" />
+                    <ItemsControl ItemsSource="{Binding InstalledModels}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:InstalledModelViewModel">
+                          <Border Classes="card" Padding="12,8" Margin="0,0,0,6">
+                            <Grid ColumnDefinitions="*,Auto,Auto">
+                              <TextBlock Grid.Column="0" VerticalAlignment="Center" FontWeight="SemiBold"
+                                         Text="{Binding Name}" />
+                              <TextBlock Grid.Column="1" Classes="muted" VerticalAlignment="Center" Margin="10,0"
+                                         Text="{Binding SizeLabel}" />
+                              <Button Grid.Column="2" Classes="ghost" Content="✕"
+                                      ToolTip.Tip="{i18n:T Delete}"
+                                      IsVisible="{Binding !IsConfirmingDelete}"
+                                      Command="{Binding AskDeleteCommand}" />
+                              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
+                                          IsVisible="{Binding IsConfirmingDelete}">
+                                <TextBlock VerticalAlignment="Center" FontSize="12" Text="{i18n:T ModelsDeleteAsk}" />
+                                <Button Classes="danger" Padding="10,4" FontSize="12"
+                                        Content="{i18n:T Yes}"
+                                        IsEnabled="{Binding !IsDeleting}"
+                                        Command="{Binding ConfirmDeleteCommand}" />
+                                <Button Classes="stone" Padding="10,4" FontSize="12"
+                                        Content="{i18n:T No}"
+                                        Command="{Binding CancelDeleteCommand}" />
+                              </StackPanel>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+                </Panel>
+              </ScrollViewer>
+            </TabItem>
+
             <!-- Comportamiento -->
             <TabItem Header="{i18n:T TabBehavior}">
               <ScrollViewer Padding="8,12,8,16">
@@ -541,6 +768,24 @@
             <Button Classes="stone" Content="{i18n:T Cancel}" Command="{Binding CancelDeleteCommand}" />
             <Button Classes="danger" Content="{i18n:T Delete}" Command="{Binding ConfirmDeleteCommand}" />
           </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- ═══════════════════ Arrastrar archivos ═══════════════════ -->
+    <Border x:Name="DropOverlay"
+            IsVisible="False"
+            IsHitTestVisible="False"
+            Background="#B3101214">
+      <Border Margin="40"
+              BorderBrush="{DynamicResource RuneBrush}"
+              BorderThickness="2"
+              CornerRadius="20"
+              Background="#33E8A33D">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+          <PathIcon Width="48" Height="48" Foreground="{DynamicResource RuneBrush}"
+                    Data="M16.5 6 V17.5 A4 4 0 0 1 8.5 17.5 V5 A2.5 2.5 0 0 1 13.5 5 V15.5 A1 1 0 0 1 11.5 15.5 V6 H10 V15.5 A2.5 2.5 0 0 0 15 15.5 V5 A4 4 0 0 0 7 5 V17.5 A5.5 5.5 0 0 0 18 17.5 V6 Z" />
+          <TextBlock HorizontalAlignment="Center" FontSize="20" FontWeight="Bold" Text="{i18n:T DropFiles}" />
         </StackPanel>
       </Border>
     </Border>

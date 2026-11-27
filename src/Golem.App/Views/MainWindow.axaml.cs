@@ -8,6 +8,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 using Golem.App.Localization;
 using Golem.App.ViewModels;
+using Golem.Core.Services;
 
 namespace Golem.App.Views;
 
@@ -16,6 +17,8 @@ public partial class MainWindow : Window
     private readonly ScrollViewer _chatScroll;
     private readonly TextBox _inputBox;
     private readonly Button _modelButton;
+    private readonly TextBox _searchBox;
+    private readonly Border _dropOverlay;
     private MainWindowViewModel? _viewModel;
     private bool _followBottom = true;
 
@@ -32,10 +35,23 @@ public partial class MainWindow : Window
         _chatScroll.ScrollChanged += OnChatScrollChanged;
 
         _modelButton.Click += OnModelButtonClick;
+        this.FindControl<Button>("AttachButton")!.Click += OnAttachButtonClick;
+        _searchBox = this.FindControl<TextBox>("SearchBox")!;
+        _dropOverlay = this.FindControl<Border>("DropOverlay")!;
 
         // Renombrar conversaciones: Enter guarda, Esc cancela y al salir del cuadro también se guarda.
         AddHandler(KeyDownEvent, OnRenameKeyDown, RoutingStrategies.Tunnel);
         AddHandler(LostFocusEvent, OnRenameLostFocus);
+
+        // Atajos de teclado globales (después del de renombrar, que tiene prioridad).
+        AddHandler(KeyDownEvent, OnShortcutKeyDown, RoutingStrategies.Tunnel);
+
+        // Arrastrar archivos a la ventana para adjuntarlos.
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragEnterEvent, OnDragOver);
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
+        AddHandler(DragDrop.DropEvent, OnDrop);
         DataContextChanged += OnDataContextChanged;
 
         Opened += (_, _) => _inputBox.Focus();
@@ -94,6 +110,116 @@ public partial class MainWindow : Window
         {
             _viewModel.ModelChosen += OnModelChosen;
             _viewModel.ExportRequested += OnExportRequested;
+        }
+    }
+
+    // ───────────────────────── Atajos de teclado ─────────────────────────
+
+    private void OnShortcutKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || _viewModel is not { } vm) return;
+
+        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+
+        switch (e.Key)
+        {
+            case Key.N when ctrl && !shift:
+                vm.NewConversationCommand.Execute(null);
+                _inputBox.Focus();
+                break;
+
+            case Key.F when ctrl && !shift:
+                _searchBox.Focus();
+                _searchBox.SelectAll();
+                break;
+
+            case Key.O when ctrl && !shift:
+                OnAttachButtonClick(this, new RoutedEventArgs());
+                break;
+
+            case Key.OemComma when ctrl:
+                if (!vm.IsSettingsOpen) vm.OpenSettingsCommand.Execute(null);
+                break;
+
+            case Key.C when ctrl && shift:
+                vm.CopyLastResponse();
+                break;
+
+            case Key.Escape when !ctrl:
+                if (vm.IsDeleteConfirmOpen) vm.CancelDeleteCommand.Execute(null);
+                else if (vm.IsSettingsOpen) vm.CancelSettingsCommand.Execute(null);
+                else if (vm.IsBusy) vm.StopCommand.Execute(null);
+                else return;
+                break;
+
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
+    // ───────────────────────── Arrastrar archivos ─────────────────────────
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        var hasFiles = e.Data.Contains(DataFormats.Files);
+        e.DragEffects = hasFiles ? DragDropEffects.Copy : DragDropEffects.None;
+        _dropOverlay.IsVisible = hasFiles;
+    }
+
+    private void OnDragLeave(object? sender, DragEventArgs e) => _dropOverlay.IsVisible = false;
+
+    private async void OnDrop(object? sender, DragEventArgs e)
+    {
+        _dropOverlay.IsVisible = false;
+        if (_viewModel is null) return;
+
+        var paths = (e.Data.GetFiles() ?? [])
+            .OfType<IStorageFile>()
+            .Select(file => file.TryGetLocalPath())
+            .OfType<string>()
+            .ToList();
+
+        if (paths.Count > 0)
+        {
+            await _viewModel.AddAttachmentsAsync(paths);
+            _inputBox.Focus();
+        }
+    }
+
+    /// <summary>Abre el selector de archivos y adjunta los elegidos al próximo mensaje.</summary>
+    private async void OnAttachButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel is null) return;
+
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = Loc.T("Attach"),
+                AllowMultiple = true,
+                FileTypeFilter =
+                [
+                    new FilePickerFileType(Loc.T("AttachFilter"))
+                    {
+                        Patterns = AttachmentReader.SupportedExtensions.Select(ext => "*." + ext).ToArray()
+                    },
+                    new FilePickerFileType(Loc.T("AttachAll")) { Patterns = ["*"] }
+                ]
+            });
+
+            var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+            if (paths.Count > 0) await _viewModel.AddAttachmentsAsync(paths);
+        }
+        catch (Exception ex)
+        {
+            _viewModel.AttachmentError = ex.Message;
+        }
+        finally
+        {
+            _inputBox.Focus();
         }
     }
 

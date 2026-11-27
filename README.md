@@ -22,12 +22,15 @@ Your conversations never leave your computer.
 - 🔌 **Multiple engines**: Ollama, LM Studio, llama.cpp, LocalAI, vLLM, KoboldCpp, Jan, text-generation-webui…
 - 🧠 **Engine and model picker**: one click shows every engine, its status and its installed models.
 - 🟢 **Connection indicator**: always know whether Golem is connected.
+- 📦 **Ollama model manager**: download and remove models without touching the terminal.
+- 📎 **File attachments**: send text, code and PDF files to the model, or just drag them in.
 - ⚡ **Real-time responses** (streaming) with a button to **stop** generation.
 - 📝 **Rich responses**: Markdown, tables and syntax-highlighted code blocks with a copy button.
 - ✏️ **Edit, copy and regenerate** messages, with speed stats for every answer.
 - 💬 **Conversation history** saved to disk, with search, rename, duplicate and Markdown export.
 - 🌍 **Bilingual**: English and Spanish interface, switchable instantly.
-- ⚙️ **Settings**: unlimited connections, system instructions and temperature.
+- ⚙️ **Settings**: unlimited connections, system instructions, temperature and update checks.
+- ⌨️ **Keyboard shortcuts** for everything you do often.
 - 🪨 **Dark stone-and-rune interface**, built with Avalonia.
 
 ## 📥 Download

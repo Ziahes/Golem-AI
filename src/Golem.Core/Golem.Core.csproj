@@ -5,4 +5,9 @@
     <AssemblyName>Golem.Core</AssemblyName>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Lectura de texto de archivos PDF adjuntos -->
+    <PackageReference Include="PdfPig" Version="0.1.10" />
+  </ItemGroup>
+
 </Project>

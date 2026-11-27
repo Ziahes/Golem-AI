@@ -282,4 +282,30 @@
     <Setter Property="Padding" Value="8,6" />
     <Setter Property="FontSize" Value="13" />
   </Style>
+
+  <!-- ===== Etiquetas de archivos adjuntos ===== -->
+  <Style Selector="Border.chip">
+    <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="Margin" Value="0,0,6,6" />
+  </Style>
+
+  <!-- ===== Teclas en la lista de atajos ===== -->
+  <Style Selector="Border.kbd">
+    <Setter Property="Background" Value="{DynamicResource StoneDarkBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="BorderThickness" Value="1,1,1,2" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="8,2" />
+    <Setter Property="Margin" Value="0,0,12,6" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Border.kbd TextBlock">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource RuneBrush}" />
+  </Style>
 </Styles>
