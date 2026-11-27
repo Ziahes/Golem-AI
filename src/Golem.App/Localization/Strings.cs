@@ -10,19 +10,16 @@ internal static class Strings
     public static readonly IReadOnlyDictionary<string, string> Es = new Dictionary<string, string>
     {
         // Barra lateral
-        ["AppTagline"] = "Tu IA local, forjada en piedra",
+        ["AppTagline"] = "Forjado en piedra",
         ["NewConversationButton"] = "+  Nueva conversación",
         ["UntitledConversation"] = "Nueva conversación",
         ["DeleteConversation"] = "Borrar conversación",
         ["SettingsButton"] = "⚙  Ajustes",
 
-        // Barra superior
-        ["ConnectionPlaceholder"] = "Conexión",
-        ["ModelPlaceholder"] = "Modelo",
-        ["RefreshModels"] = "Recargar modelos",
 
         // Estado de la conexión
         ["StatusNotConnected"] = "Sin conexión",
+        ["BadgeConnected"] = "Conectado",
         ["StatusNoConnection"] = "Ninguna conexión seleccionada",
         ["StatusConnecting"] = "Conectando con {0}…",
         ["StatusNoModels"] = "{0} · sin modelos instalados",
@@ -36,10 +33,14 @@ internal static class Strings
         ["RoleAssistant"] = "GOLEM",
         ["Thinking"] = "Golem está pensando…",
         ["EmptyMotto"] = "Sólido. Local. Tuyo.",
-        ["EmptyHint"] = "Elige una conexión y un modelo arriba y escribe tu primer mensaje.",
-        ["InputWatermark"] = "Escribe a Golem…   (Enter para enviar · Shift+Enter para nueva línea)",
+        ["InputWatermark"] = "Habla con Golem",
+        ["ChooseModel"] = "Elegir motor y modelo",
+        ["PickerTitle"] = "MOTORES Y MODELOS",
+        ["PickerLoading"] = "Buscando modelos…",
+        ["PickerOffline"] = "No disponible. ¿Está encendido?",
+        ["PickerNoModels"] = "Sin modelos instalados",
         ["Send"] = "Enviar",
-        ["Stop"] = "■  Detener",
+        ["Stop"] = "Detener",
         ["ReplyEmpty"] = "(El modelo no devolvió ninguna respuesta)",
         ["ReplyStopped"] = "(Detenido)",
         ["ReplyError"] = "⚠ No se pudo obtener respuesta de {0}.\n{1}",
@@ -72,19 +73,16 @@ internal static class Strings
     public static readonly IReadOnlyDictionary<string, string> En = new Dictionary<string, string>
     {
         // Sidebar
-        ["AppTagline"] = "Your local AI, forged in stone",
+        ["AppTagline"] = "Forged in stone",
         ["NewConversationButton"] = "+  New conversation",
         ["UntitledConversation"] = "New conversation",
         ["DeleteConversation"] = "Delete conversation",
         ["SettingsButton"] = "⚙  Settings",
 
-        // Top bar
-        ["ConnectionPlaceholder"] = "Connection",
-        ["ModelPlaceholder"] = "Model",
-        ["RefreshModels"] = "Reload models",
 
         // Connection status
         ["StatusNotConnected"] = "Not connected",
+        ["BadgeConnected"] = "Connected",
         ["StatusNoConnection"] = "No connection selected",
         ["StatusConnecting"] = "Connecting to {0}…",
         ["StatusNoModels"] = "{0} · no models installed",
@@ -98,10 +96,14 @@ internal static class Strings
         ["RoleAssistant"] = "GOLEM",
         ["Thinking"] = "Golem is thinking…",
         ["EmptyMotto"] = "Solid. Local. Yours.",
-        ["EmptyHint"] = "Pick a connection and a model above, then write your first message.",
-        ["InputWatermark"] = "Write to Golem…   (Enter to send · Shift+Enter for a new line)",
+        ["InputWatermark"] = "Talk to Golem",
+        ["ChooseModel"] = "Choose engine and model",
+        ["PickerTitle"] = "ENGINES AND MODELS",
+        ["PickerLoading"] = "Looking for models…",
+        ["PickerOffline"] = "Unavailable. Is it running?",
+        ["PickerNoModels"] = "No models installed",
         ["Send"] = "Send",
-        ["Stop"] = "■  Stop",
+        ["Stop"] = "Stop",
         ["ReplyEmpty"] = "(The model returned no response)",
         ["ReplyStopped"] = "(Stopped)",
         ["ReplyError"] = "⚠ Could not get a response from {0}.\n{1}",

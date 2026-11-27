@@ -20,7 +20,8 @@ Tus conversaciones no salen de tu máquina.
 ## ✨ Funciones
 
 - 🔌 **Varios motores**: Ollama, LM Studio, llama.cpp, LocalAI, vLLM, KoboldCpp, Jan, text-generation-webui…
-- 🧠 **Selector de modelos**: lista automáticamente los modelos instalados en el motor elegido.
+- 🧠 **Selector de motores y modelos**: con un clic ves todos los motores, su estado y sus modelos instalados.
+- 🟢 **Indicador de conexión**: siempre sabes si Golem está conectado.
 - ⚡ **Respuestas en tiempo real** (streaming) con botón para **detener** la generación.
 - 💬 **Historial de conversaciones** guardado en disco, con títulos automáticos.
 - 🌍 **Bilingüe**: interfaz en español e inglés, con cambio de idioma al instante.

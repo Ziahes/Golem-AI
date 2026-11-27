@@ -17,6 +17,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly ConversationStore _store;
     private readonly AppSettings _settings;
     private CancellationTokenSource? _generationCts;
+    private string? _pendingModel;
 
     public MainWindowViewModel(SettingsService settingsService, ConversationStore store)
     {
@@ -98,14 +99,39 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
+    [NotifyPropertyChangedFor(nameof(CurrentModelLabel))]
+    [NotifyPropertyChangedFor(nameof(ConnectionBadge))]
     private ConnectionProfile? _selectedConnection;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
+    [NotifyPropertyChangedFor(nameof(CurrentModelLabel))]
+    [NotifyPropertyChangedFor(nameof(ConnectionBadge))]
     private string? _selectedModel;
 
+    /// <summary>Texto del botón del robot: motor y modelo en uso.</summary>
+    public string CurrentModelLabel => SelectedConnection is not null && !string.IsNullOrEmpty(SelectedModel)
+        ? $"{SelectedConnection.Name} · {SelectedModel}"
+        : Loc.T("ChooseModel");
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ConnectionBadge))]
     private bool _isConnected;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ConnectionBadge))]
+    private bool _isConnecting;
+
+    /// <summary>Texto del indicador de conexión de arriba a la derecha.</summary>
+    public string ConnectionBadge
+    {
+        get
+        {
+            var name = SelectedConnection?.Name ?? string.Empty;
+            if (IsConnecting) return Loc.T("StatusConnecting", name);
+            return Loc.T(IsConnected ? "BadgeConnected" : "StatusNotConnected");
+        }
+    }
 
     [ObservableProperty]
     private string _statusText;
@@ -128,7 +154,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private async Task RefreshModelsAsync()
     {
         var connection = SelectedConnection;
-        var previousModel = SelectedConversation?.Model ?? SelectedModel ?? _settings.LastModel;
+        var previousModel = _pendingModel ?? SelectedConversation?.Model ?? SelectedModel ?? _settings.LastModel;
+        _pendingModel = null;
 
         Models.Clear();
         IsConnected = false;
@@ -136,11 +163,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (connection is null)
         {
+            IsConnecting = false;
             StatusText = Loc.T("StatusNoConnection");
             return;
         }
 
         StatusText = Loc.T("StatusConnecting", connection.Name);
+        IsConnecting = true;
 
         try
         {
@@ -173,6 +202,71 @@ public partial class MainWindowViewModel : ViewModelBase
                 ? Loc.T("StatusTimeout", connection.BaseUrl)
                 : $"{connection.BaseUrl}\n{ex.Message}";
         }
+        finally
+        {
+            if (connection == SelectedConnection) IsConnecting = false;
+        }
+    }
+
+    // ───────────────────────── Selector de modelos (botón del robot) ─────────────────────────
+
+    public ObservableCollection<ModelGroupViewModel> ModelGroups { get; } = new();
+
+    /// <summary>Avisa a la vista de que se ha elegido un modelo (para cerrar el menú).</summary>
+    public event EventHandler? ModelChosen;
+
+    [RelayCommand]
+    private async Task LoadModelPickerAsync()
+    {
+        ModelGroups.Clear();
+        var groups = Connections.Select(c => new ModelGroupViewModel(c)).ToList();
+        foreach (var group in groups)
+            ModelGroups.Add(group);
+
+        await Task.WhenAll(groups.Select(LoadModelGroupAsync));
+    }
+
+    private async Task LoadModelGroupAsync(ModelGroupViewModel group)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var provider = ProviderFactory.Create(group.Connection, Http);
+            var models = await provider.ListModelsAsync(timeout.Token);
+
+            foreach (var model in models)
+            {
+                var isActive = group.Connection == SelectedConnection && model.Id == SelectedModel;
+                group.Models.Add(new ModelChoiceViewModel(group.Connection, model.Id, isActive, ChooseModel));
+            }
+
+            group.IsOnline = true;
+            group.Message = models.Count == 0 ? Loc.T("PickerNoModels") : null;
+        }
+        catch (Exception)
+        {
+            group.IsOnline = false;
+            group.Message = Loc.T("PickerOffline");
+        }
+        finally
+        {
+            group.IsLoading = false;
+        }
+    }
+
+    private void ChooseModel(ModelChoiceViewModel choice)
+    {
+        ModelChosen?.Invoke(this, EventArgs.Empty);
+
+        if (choice.Connection == SelectedConnection)
+        {
+            SelectedModel = choice.Model;
+            return;
+        }
+
+        // Al cambiar de conexión se recargan sus modelos; después se selecciona el elegido.
+        _pendingModel = choice.Model;
+        SelectedConnection = choice.Connection;
     }
 
     // ───────────────────────── Chat ─────────────────────────

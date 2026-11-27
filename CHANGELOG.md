@@ -9,6 +9,26 @@ All notable changes to Golem are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-11-27
+
+### Added
+
+- **Engine and model picker**: a new robot button in the message bar opens a menu with every
+  configured engine, its live status and its installed models. Picking a model switches
+  engine and model in one click.
+- **Connection indicator** in the top-right corner showing whether Golem is connected,
+  connecting or offline, with the failure reason on hover.
+- Amber rune and a "Talk to Golem" placeholder in the message bar.
+
+### Changed
+
+- **Redesigned message bar**: a rounded capsule with circular send and stop buttons inside.
+- **Softer, more fluid look**: rounded corners on chat bubbles, buttons, menus, the
+  conversation list and the settings panel.
+- Removed the top bar; engine and model selection now live in the robot menu, giving the
+  chat the full height of the window.
+- Cleaner welcome screen and a shorter tagline in the sidebar.
+
 ## [0.2.0] - 2026-11-27
 
 ### Added
@@ -51,5 +71,6 @@ for local AI models.
 - `Tmds.DBus.Protocol` is pinned to 0.21.3 to fix vulnerability
   [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) inherited from Avalonia.
 
+[0.3.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.1.0

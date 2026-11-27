@@ -9,6 +9,27 @@ Todos los cambios relevantes de Golem se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.3.0] - 2026-11-27
+
+### Añadido
+
+- **Selector de motores y modelos**: un nuevo botón con forma de robot en la barra de escritura
+  abre un menú con todos los motores configurados, su estado en tiempo real y sus modelos
+  instalados. Al elegir un modelo se cambia de motor y de modelo con un solo clic.
+- **Indicador de conexión** arriba a la derecha que muestra si Golem está conectado,
+  conectando o sin conexión, con el motivo del fallo al pasar el ratón.
+- Runa ámbar y el texto "Habla con Golem" en la barra de escritura.
+
+### Cambiado
+
+- **Barra de escritura rediseñada**: una cápsula redondeada con los botones de enviar y
+  detener, circulares y dentro de ella.
+- **Aspecto más suave y fluido**: esquinas redondeadas en burbujas del chat, botones, menús,
+  lista de conversaciones y panel de ajustes.
+- Se elimina la barra superior: la elección de motor y modelo pasa al menú del robot y el
+  chat ocupa toda la altura de la ventana.
+- Pantalla de bienvenida más limpia y lema más corto en la barra lateral.
+
 ## [0.2.0] - 2026-11-27
 
 ### Añadido
@@ -52,5 +73,6 @@ independiente del motor y centrado en la privacidad.
 - Se fuerza `Tmds.DBus.Protocol` 0.21.3 para corregir la vulnerabilidad
   [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) heredada de Avalonia.
 
+[0.3.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.1.0

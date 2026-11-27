@@ -20,9 +20,9 @@
     <SolidColorBrush x:Key="OnlineBrush" Color="#6DBE6D" />
     <SolidColorBrush x:Key="OverlayBrush" Color="#CC101214" />
 
-    <!-- Esquinas casi rectas: aspecto sólido, de piedra tallada -->
-    <CornerRadius x:Key="ControlCornerRadius">2</CornerRadius>
-    <CornerRadius x:Key="OverlayCornerRadius">3</CornerRadius>
+    <!-- Esquinas suaves: piedra pulida -->
+    <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>
   </Application.Resources>
 
   <Application.Styles>

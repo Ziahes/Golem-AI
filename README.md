@@ -20,7 +20,8 @@ Your conversations never leave your computer.
 ## ✨ Features
 
 - 🔌 **Multiple engines**: Ollama, LM Studio, llama.cpp, LocalAI, vLLM, KoboldCpp, Jan, text-generation-webui…
-- 🧠 **Model picker**: automatically lists the models installed on the selected engine.
+- 🧠 **Engine and model picker**: one click shows every engine, its status and its installed models.
+- 🟢 **Connection indicator**: always know whether Golem is connected.
 - ⚡ **Real-time responses** (streaming) with a button to **stop** generation.
 - 💬 **Conversation history** saved to disk, with automatic titles.
 - 🌍 **Bilingual**: English and Spanish interface, switchable instantly.

@@ -27,6 +27,7 @@
 
   <!-- ===== Botón principal: runa ámbar ===== -->
   <Style Selector="Button.rune">
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Background" Value="{DynamicResource RuneBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource StoneDarkBrush}" />
     <Setter Property="FontWeight" Value="Bold" />
@@ -47,6 +48,7 @@
 
   <!-- ===== Botón secundario: bloque de granito ===== -->
   <Style Selector="Button.stone">
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource SlateBrush}" />
@@ -73,6 +75,7 @@
 
   <!-- ===== Botón icono sin fondo ===== -->
   <Style Selector="Button.ghost">
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
@@ -88,16 +91,18 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="ListBox.conversations ListBoxItem">
-    <Setter Property="Padding" Value="10,8" />
-    <Setter Property="Margin" Value="0,1" />
+    <Setter Property="Padding" Value="12,9" />
+    <Setter Property="Margin" Value="0,2" />
+    <Setter Property="CornerRadius" Value="10" />
+  </Style>
+  <Style Selector="ListBox.conversations ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="CornerRadius" Value="10" />
   </Style>
   <Style Selector="ListBox.conversations ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
   </Style>
   <Style Selector="ListBox.conversations ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SlateBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource RuneBrush}" />
-    <Setter Property="BorderThickness" Value="3,0,0,0" />
   </Style>
   <Style Selector="ListBox.conversations ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SlateBrush}" />
@@ -118,7 +123,7 @@
   <Style Selector="Border.bubble">
     <Setter Property="Padding" Value="16,12" />
     <Setter Property="Margin" Value="0,6" />
-    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="CornerRadius" Value="16" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="MaxWidth" Value="820" />
   </Style>
@@ -153,14 +158,102 @@
   <Style Selector="Ellipse.status.online">
     <Setter Property="Fill" Value="{DynamicResource OnlineBrush}" />
   </Style>
+  <Style Selector="Ellipse.status.connecting">
+    <Setter Property="Fill" Value="{DynamicResource RuneBrush}" />
+  </Style>
+
+  <!-- Pastilla de estado (arriba a la derecha) -->
+  <Style Selector="Border.badge">
+    <Setter Property="Background" Value="{DynamicResource GraniteBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Padding" Value="12,6" />
+  </Style>
 
   <!-- ===== Tarjetas de ajustes ===== -->
   <Style Selector="Border.card">
     <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource SlateBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="CornerRadius" Value="12" />
     <Setter Property="Padding" Value="14" />
     <Setter Property="Margin" Value="0,0,0,10" />
+  </Style>
+
+  <!-- ===== Barra de escritura tipo cápsula ===== -->
+  <Style Selector="Border.composer">
+    <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="24" />
+    <Setter Property="Padding" Value="16,5,6,5" />
+  </Style>
+  <Style Selector="Border.composer:focus-within">
+    <Setter Property="BorderBrush" Value="{DynamicResource RuneDimBrush}" />
+  </Style>
+
+  <!-- El cuadro de texto se funde con la cápsula: sin fondo ni borde propios -->
+  <Style Selector="TextBox.composer">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0,8" />
+    <Setter Property="FontSize" Value="14" />
+  </Style>
+  <Style Selector="TextBox.composer /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="TextBox.composer:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="TextBox.composer:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <!-- Botón circular de enviar / detener -->
+  <Style Selector="Button.round">
+    <Setter Property="Width" Value="38" />
+    <Setter Property="Height" Value="38" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="19" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.danger">
+    <Setter Property="CornerRadius" Value="10" />
+  </Style>
+  <Style Selector="Button.round.danger">
+    <Setter Property="CornerRadius" Value="19" />
+  </Style>
+
+  <!-- ===== Menú desplegable (selector de modelos) ===== -->
+  <Style Selector="FlyoutPresenter">
+    <Setter Property="Background" Value="{DynamicResource GraniteBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Padding" Value="6" />
+  </Style>
+
+  <Style Selector="Button.model-option">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="12,7" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Button.model-option:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+  <Style Selector="Button.model-option.active">
+    <Setter Property="Background" Value="{DynamicResource WarmStoneBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource RuneBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 </Styles>
