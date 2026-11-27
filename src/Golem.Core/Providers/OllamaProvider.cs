@@ -51,7 +51,7 @@ public sealed class OllamaProvider : IChatProvider
             ["model"] = model,
             ["stream"] = true,
             ["messages"] = messages.Select(ToOllamaMessage).ToArray(),
-            ["options"] = new Dictionary<string, object?> { ["temperature"] = options.Temperature }
+            ["options"] = BuildOptions(options)
         };
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/api/chat")
@@ -74,6 +74,13 @@ public sealed class OllamaProvider : IChatProvider
             if (!string.IsNullOrEmpty(chunk)) yield return chunk;
             if (done) yield break;
         }
+    }
+
+    private static Dictionary<string, object?> BuildOptions(GenerationOptions options)
+    {
+        var result = new Dictionary<string, object?> { ["temperature"] = options.Temperature };
+        if (options.ContextSize > 0) result["num_ctx"] = options.ContextSize;
+        return result;
     }
 
     private static Dictionary<string, object> ToOllamaMessage(ChatMessage message)
@@ -107,6 +114,8 @@ public sealed class OllamaProvider : IChatProvider
         // El último trozo de Ollama trae los tokens generados y el tiempo (en nanosegundos).
         if (done && stats is not null)
         {
+            if (root.GetInt64OrNull("prompt_eval_count") is { } promptTokens)
+                stats.PromptTokens = (int)promptTokens;
             if (root.GetInt64OrNull("eval_count") is { } tokens)
                 stats.CompletionTokens = (int)tokens;
             if (root.GetInt64OrNull("eval_duration") is { } nanoseconds and > 0)

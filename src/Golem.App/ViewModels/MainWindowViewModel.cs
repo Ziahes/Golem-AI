@@ -63,7 +63,8 @@ public partial class MainWindowViewModel : ViewModelBase
         if (Conversations.Count == 0)
             Conversations.Add(Track(ConversationViewModel.CreateNew()));
 
-        SelectedConversation = Conversations[0];
+        RefreshGroups();
+        SelectedConversation = Conversations.FirstOrDefault(c => c.ShowRow) ?? Conversations[0];
         SelectedConnection = Connections.FirstOrDefault(c => c.Id == _settings.ActiveConnectionId)
                              ?? Connections.FirstOrDefault();
     }
@@ -77,6 +78,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     partial void OnSelectedConversationChanged(ConversationViewModel? value)
     {
+        CompactError = null;
+        UpdateContextUsage();
         // Si la conversación usaba un modelo que sigue disponible, se recupera.
         if (value?.Model is { } model && Models.Contains(model))
             SelectedModel = model;
@@ -94,7 +97,9 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             conversation = Track(ConversationViewModel.CreateNew());
             Conversations.Insert(0, conversation);
+            RefreshGroups();
         }
+        ExpandGroup(conversation.GroupKey);
 
         if (profile is not null)
         {
@@ -152,7 +157,184 @@ public partial class MainWindowViewModel : ViewModelBase
         conversation.DuplicateRequested += DuplicateConversation;
         conversation.ExportRequested += c => ExportRequested?.Invoke(c);
         conversation.DeleteRequested += c => RequestDelete(c);
+        conversation.PinToggled += TogglePin;
+        conversation.MoveToFolderRequested += OpenFolderPicker;
         return conversation;
+    }
+
+    // ───── Fijar y carpetas ─────
+
+    private const string PinnedGroup = "pinned";
+    private const string RecentGroup = "recent";
+
+    /// <summary>Carpetas que existen (las que tienen alguna conversación).</summary>
+    public IReadOnlyList<string> Folders => Conversations
+        .Where(c => c.HasFolder)
+        .Select(c => c.Folder!)
+        .Distinct(StringComparer.CurrentCultureIgnoreCase)
+        .OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase)
+        .ToList();
+
+    public bool HasFolders => Conversations.Any(c => c.HasFolder);
+
+    private static int GroupRank(ConversationViewModel c) => c.IsPinned ? 0 : c.HasFolder ? 1 : 2;
+
+    /// <summary>
+    /// Ordena la lista por grupos (fijadas, carpetas, recientes) conservando el orden dentro
+    /// de cada grupo, y decide qué elemento muestra la cabecera de cada grupo.
+    /// </summary>
+    private void RefreshGroups()
+    {
+        var selected = SelectedConversation;
+        var ordered = Conversations
+            .OrderBy(GroupRank)
+            .ThenBy(c => c.Folder ?? string.Empty, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var current = Conversations.IndexOf(ordered[i]);
+            if (current != i) Conversations.Move(current, i);
+        }
+        if (selected is not null && SelectedConversation != selected) SelectedConversation = selected;
+
+        var searching = SearchText.Trim().Length > 0;
+        // Sin fijadas ni carpetas no hacen falta cabeceras: la lista se ve como siempre.
+        var useHeaders = Conversations.Any(c => c.IsPinned || c.HasFolder);
+
+        foreach (var group in Conversations.GroupBy(c => c.GroupKey))
+        {
+            var collapsed = !searching && _settings.CollapsedGroups.Contains(group.Key);
+            var visible = group.Where(c => c.MatchesSearch).ToList();
+            foreach (var conversation in group)
+            {
+                conversation.IsGroupCollapsed = collapsed;
+                conversation.GroupCount = visible.Count;
+                conversation.ShowRow = conversation.MatchesSearch && !(useHeaders && collapsed);
+                conversation.ShowGroupHeader = useHeaders && visible.Count > 0 && conversation == visible[0];
+                if (!conversation.ShowGroupHeader) continue;
+
+                if (group.Key == PinnedGroup)
+                {
+                    conversation.GroupIcon = "📌";
+                    conversation.GroupTitle = Loc.T("PinnedGroup");
+                }
+                else if (group.Key == RecentGroup)
+                {
+                    conversation.GroupIcon = "🕑";
+                    conversation.GroupTitle = Loc.T("RecentGroup");
+                }
+                else
+                {
+                    conversation.GroupIcon = "📁";
+                    conversation.GroupTitle = conversation.Folder!;
+                }
+            }
+        }
+        OnPropertyChanged(nameof(Folders));
+        OnPropertyChanged(nameof(HasFolders));
+    }
+
+    /// <summary>Pliega o despliega un grupo de la barra lateral.</summary>
+    [RelayCommand]
+    private void ToggleGroup(ConversationViewModel? conversation)
+    {
+        if (conversation is null) return;
+        var key = conversation.GroupKey;
+        if (!_settings.CollapsedGroups.Remove(key)) _settings.CollapsedGroups.Add(key);
+        RefreshGroups();
+        TryRun(() => _settingsService.Save(_settings));
+    }
+
+    private void ExpandGroup(string key)
+    {
+        if (_settings.CollapsedGroups.Remove(key))
+        {
+            RefreshGroups();
+            TryRun(() => _settingsService.Save(_settings));
+        }
+    }
+
+    private void TogglePin(ConversationViewModel conversation)
+    {
+        conversation.IsPinned = !conversation.IsPinned;
+        PlaceAtTopOfGroup(conversation);
+        SaveIfStarted(conversation);
+    }
+
+    /// <summary>La lleva arriba de su grupo y se asegura de que el grupo esté desplegado.</summary>
+    private void PlaceAtTopOfGroup(ConversationViewModel conversation)
+    {
+        var index = Conversations.IndexOf(conversation);
+        if (index > 0) Conversations.Move(index, 0);
+        _settings.CollapsedGroups.Remove(conversation.GroupKey);
+        RefreshGroups();
+        SelectedConversation = conversation;
+    }
+
+    private void SaveIfStarted(ConversationViewModel conversation)
+    {
+        if (conversation.HasMessages) TryRun(() => _store.Save(conversation.ToModel()));
+    }
+
+    // Selector de carpeta (capa encima de la ventana)
+
+    [ObservableProperty]
+    private bool _isFolderPickerOpen;
+
+    [ObservableProperty]
+    private ConversationViewModel? _folderTarget;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateFolderCommand))]
+    private string _newFolderName = string.Empty;
+
+    /// <summary>Avisa a la vista para que ponga el foco en el cuadro de nueva carpeta.</summary>
+    public event EventHandler? FolderPickerOpened;
+
+    private void OpenFolderPicker(ConversationViewModel conversation)
+    {
+        FolderTarget = conversation;
+        NewFolderName = string.Empty;
+        OnPropertyChanged(nameof(Folders));
+        OnPropertyChanged(nameof(HasFolders));
+        IsFolderPickerOpen = true;
+        FolderPickerOpened?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void ChooseFolder(string? folder) => MoveTargetTo(folder);
+
+    [RelayCommand]
+    private void RemoveFromFolder() => MoveTargetTo(null);
+
+    private bool CanCreateFolder() => NewFolderName.Trim().Length > 0;
+
+    [RelayCommand(CanExecute = nameof(CanCreateFolder))]
+    private void CreateFolder()
+    {
+        var name = NewFolderName.ReplaceLineEndings(" ").Trim();
+        if (name.Length == 0) return;
+        // Si ya existe con otras mayúsculas, se usa la existente.
+        name = Folders.FirstOrDefault(f => string.Equals(f, name, StringComparison.CurrentCultureIgnoreCase)) ?? name;
+        MoveTargetTo(name);
+    }
+
+    [RelayCommand]
+    private void CloseFolderPicker()
+    {
+        IsFolderPickerOpen = false;
+        FolderTarget = null;
+    }
+
+    private void MoveTargetTo(string? folder)
+    {
+        if (FolderTarget is { } conversation)
+        {
+            conversation.Folder = string.IsNullOrWhiteSpace(folder) ? null : folder;
+            PlaceAtTopOfGroup(conversation);
+            SaveIfStarted(conversation);
+        }
+        CloseFolderPicker();
     }
 
     // ───── Borrar (con confirmación) ─────
@@ -211,8 +393,14 @@ public partial class MainWindowViewModel : ViewModelBase
         if (Conversations.Count == 0)
             Conversations.Add(Track(ConversationViewModel.CreateNew()));
 
+        RefreshGroups();
         if (SelectedConversation is null || SelectedConversation == conversation)
-            SelectedConversation = Conversations[Math.Clamp(index, 0, Conversations.Count - 1)];
+        {
+            var visible = Conversations.Where(c => c.ShowRow).ToList();
+            SelectedConversation = visible.Count > 0
+                ? visible[Math.Clamp(index, 0, visible.Count - 1)]
+                : Conversations[0];
+        }
     }
 
     /// <summary>Guarda el nuevo nombre de una conversación (Enter o clic fuera).</summary>
@@ -243,9 +431,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
         var copy = Track(new ConversationViewModel(model));
         Conversations.Insert(0, copy);
-        SelectedConversation = copy;
-        if (copy.HasMessages) TryRun(() => _store.Save(copy.ToModel()));
         ApplySearch();
+        PlaceAtTopOfGroup(copy);
+        if (copy.HasMessages) TryRun(() => _store.Save(copy.ToModel()));
     }
 
     // ───── Exportar ─────
@@ -296,6 +484,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var untitled = Loc.T("UntitledConversation");
         foreach (var conversation in Conversations)
             conversation.MatchesSearch = query.Length == 0 || conversation.Matches(query, untitled);
+        RefreshGroups();
     }
 
     // ───────────────────────── Conexión y modelos ─────────────────────────
@@ -305,12 +494,14 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CompactCommand))]
     [NotifyPropertyChangedFor(nameof(CurrentModelLabel))]
     [NotifyPropertyChangedFor(nameof(ConnectionBadge))]
     private ConnectionProfile? _selectedConnection;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CompactCommand))]
     [NotifyPropertyChangedFor(nameof(CurrentModelLabel))]
     [NotifyPropertyChangedFor(nameof(ConnectionBadge))]
     private string? _selectedModel;
@@ -528,6 +719,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CompactCommand))]
     private bool _isBusy;
 
     private bool CanSend() =>
@@ -552,6 +744,15 @@ public partial class MainWindowViewModel : ViewModelBase
         PendingAttachments.Clear();
         AttachmentError = null;
         InputText = string.Empty;
+
+        // Compactación automática: si con este mensaje se pasaría del límite, se resume antes.
+        if (_settings.AutoCompact && _settings.ContextSize > 0 && CanCompactConversation(conversation))
+        {
+            var incoming = EstimateTokens(text) + attachments.Sum(a => EstimateTokens(a));
+            var limit = _settings.ContextSize * Math.Clamp(_settings.AutoCompactPercent, 30, 95) / 100;
+            if (EstimateContextTokens(conversation) + incoming > limit)
+                await CompactConversationAsync(conversation, connection, model);
+        }
 
         conversation.Messages.Add(new MessageViewModel(ChatRole.User, text, attachments: attachments));
         if (conversation.HasDefaultTitle)
@@ -608,6 +809,12 @@ public partial class MainWindowViewModel : ViewModelBase
         var reply = new MessageViewModel(ChatRole.Assistant, string.Empty) { IsStreaming = true };
         conversation.Messages.Add(reply);
 
+        if (_quickAskPending)
+        {
+            _quickAskPending = false;
+            QuickReply = reply;
+        }
+
         conversation.ConnectionId = connection.Id;
         conversation.Model = model;
         MoveToTop(conversation);
@@ -623,7 +830,7 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             var provider = ProviderFactory.Create(connection, Http);
-            var options = new GenerationOptions(_settings.Temperature);
+            var options = new GenerationOptions(_settings.Temperature, _settings.ContextSize);
 
             await foreach (var chunk in provider.StreamChatAsync(model, history, options, stats, _generationCts.Token))
             {
@@ -650,6 +857,12 @@ public partial class MainWindowViewModel : ViewModelBase
                     reply.TokensPerSecond = Math.Round(tokens / generationTime.TotalSeconds, 1);
                     reply.DurationSeconds = Math.Round(stopwatch.Elapsed.TotalSeconds, 1);
                 }
+
+                // Contexto real usado, si el motor lo indica (entrada + salida).
+                if (stats.PromptTokens is { } promptTokens)
+                    reply.ContextTokens = promptTokens + (stats.CompletionTokens ?? chunkCount);
+
+                ReplyCompleted?.Invoke(conversation, reply);
             }
         }
         catch (OperationCanceledException)
@@ -675,7 +888,211 @@ public partial class MainWindowViewModel : ViewModelBase
             // Si se borró la conversación mientras respondía, no se vuelve a guardar.
             if (Conversations.Contains(conversation))
                 TryRun(() => _store.Save(conversation.ToModel()));
+
+            UpdateContextUsage();
         }
+    }
+
+    /// <summary>Avisa de que ha terminado una respuesta (para la notificación).</summary>
+    public event Action<ConversationViewModel, MessageViewModel>? ReplyCompleted;
+
+    // ───────────────────────── Contexto y compactación ─────────────────────────
+
+    public static IReadOnlyList<ContextOption> ContextOptions { get; } =
+    [
+        new(0, "auto"), new(4096, "4K"), new(8192, "8K"), new(16384, "16K"),
+        new(32768, "32K"), new(65536, "64K"), new(131072, "128K")
+    ];
+
+    [ObservableProperty]
+    private int _contextUsedTokens;
+
+    [ObservableProperty]
+    private double _contextPercent;
+
+    [ObservableProperty]
+    private string _contextLabel = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasContextLimit;
+
+    [ObservableProperty]
+    private bool _isContextHigh;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SendCommand))]
+    private bool _isCompacting;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCompactError))]
+    private string? _compactError;
+
+    public bool HasCompactError => !string.IsNullOrEmpty(CompactError);
+
+    /// <summary>Estimación sencilla: unos 4 caracteres por token.</summary>
+    private static int EstimateTokens(string? text) => string.IsNullOrEmpty(text) ? 0 : text.Length / 4 + 1;
+
+    private static int EstimateTokens(Attachment attachment) => attachment.IsImage ? 768 : EstimateTokens(attachment.Content);
+
+    /// <summary>Contexto que ocupa la conversación: la cifra real del motor si la hay, o una estimación.</summary>
+    private int EstimateContextTokens(ConversationViewModel conversation)
+    {
+        var start = conversation.LastSummaryIndex;
+        var messages = conversation.Messages;
+
+        // Última respuesta (posterior al resumen) con la cifra real del motor.
+        for (var i = messages.Count - 1; i > start; i--)
+        {
+            if (messages[i].ContextTokens is { } exact)
+            {
+                var after = messages.Skip(i + 1).Sum(m => EstimateTokens(m.Content) + m.Attachments.Sum(a => EstimateTokens(a)));
+                return exact + after;
+            }
+        }
+
+        var total = EstimateTokens(ProfileFor(conversation)?.Instructions);
+        if (start >= 0) total += EstimateTokens(messages[start].Content);
+        total += messages.Skip(start + 1)
+            .Where(m => !m.IsSummary && !m.IsError)
+            .Sum(m => EstimateTokens(m.Content) + m.Attachments.Sum(a => EstimateTokens(a)));
+        return total;
+    }
+
+    /// <summary>Actualiza el contador de contexto que se ve bajo la barra de escritura.</summary>
+    private void UpdateContextUsage()
+    {
+        CompactCommand.NotifyCanExecuteChanged();
+
+        if (SelectedConversation is not { HasMessages: true } conversation)
+        {
+            ContextUsedTokens = 0;
+            ContextLabel = string.Empty;
+            ContextPercent = 0;
+            IsContextHigh = false;
+            return;
+        }
+
+        var used = EstimateContextTokens(conversation);
+        var limit = _settings.ContextSize;
+        ContextUsedTokens = used;
+        HasContextLimit = limit > 0;
+        ContextPercent = limit > 0 ? Math.Clamp(used * 100.0 / limit, 0, 100) : 0;
+        IsContextHigh = limit > 0 && ContextPercent >= Math.Clamp(_settings.AutoCompactPercent, 30, 95);
+        ContextLabel = limit > 0
+            ? Loc.T("ContextUsage", FormatTokens(used), FormatTokens(limit))
+            : Loc.T("ContextUsageNoLimit", FormatTokens(used));
+    }
+
+    private static string FormatTokens(int tokens) =>
+        tokens >= 1000 ? $"{tokens / 1000.0:0.#}K" : tokens.ToString();
+
+    private bool CanCompactConversation(ConversationViewModel conversation) =>
+        conversation.Messages.Skip(conversation.LastSummaryIndex + 1).Count(m => !m.IsError) >= 2;
+
+    private bool CanCompact() =>
+        !IsBusy
+        && SelectedConversation is { } conversation
+        && CanCompactConversation(conversation)
+        && SelectedConnection is not null
+        && !string.IsNullOrEmpty(SelectedModel);
+
+    [RelayCommand(CanExecute = nameof(CanCompact))]
+    private async Task CompactAsync()
+    {
+        if (SelectedConversation is { } conversation && SelectedConnection is { } connection && SelectedModel is { } model)
+            await CompactConversationAsync(conversation, connection, model);
+    }
+
+    /// <summary>
+    /// Pide al modelo un resumen de la conversación y lo guarda dentro de ella.
+    /// A partir de ahí solo se envía a la IA el resumen y lo que venga después.
+    /// </summary>
+    private async Task<bool> CompactConversationAsync(ConversationViewModel conversation, ConnectionProfile connection, string model)
+    {
+        var history = BuildHistory(conversation);
+        history.Add(new ChatMessage(ChatRole.User, Loc.T("CompactPrompt")));
+
+        _generationCts = new CancellationTokenSource();
+        IsBusy = true;
+        IsCompacting = true;
+        CompactError = null;
+
+        try
+        {
+            var provider = ProviderFactory.Create(connection, Http);
+            var options = new GenerationOptions(0.3, _settings.ContextSize);
+            var summary = new StringBuilder();
+
+            await foreach (var chunk in provider.StreamChatAsync(model, history, options, null, _generationCts.Token))
+                summary.Append(chunk);
+
+            var text = summary.ToString().Trim();
+            if (text.Length == 0) throw new InvalidOperationException(Loc.T("ReplyEmpty"));
+
+            conversation.Messages.Add(new MessageViewModel(ChatRole.System, text) { IsSummary = true });
+            conversation.UpdatedAt = DateTime.Now;
+            if (Conversations.Contains(conversation))
+                TryRun(() => _store.Save(conversation.ToModel()));
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        catch (Exception ex)
+        {
+            CompactError = Loc.T("CompactFailed", ex.Message);
+            return false;
+        }
+        finally
+        {
+            IsBusy = false;
+            IsCompacting = false;
+            _generationCts.Dispose();
+            _generationCts = null;
+            UpdateContextUsage();
+        }
+    }
+
+    // ───────────────────────── Pregunta rápida (Ctrl+Alt+G) ─────────────────────────
+
+    private bool _quickAskPending;
+
+    [ObservableProperty]
+    private string _quickText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasQuickReply))]
+    private MessageViewModel? _quickReply;
+
+    public bool HasQuickReply => QuickReply is not null;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasQuickError))]
+    private string? _quickError;
+
+    public bool HasQuickError => !string.IsNullOrEmpty(QuickError);
+
+    /// <summary>Envía la pregunta rápida en una conversación nueva con el perfil activo.</summary>
+    public async Task AskQuickAsync()
+    {
+        var text = QuickText.Trim();
+        if (text.Length == 0 || IsBusy) return;
+
+        if (SelectedConnection is null || string.IsNullOrEmpty(SelectedModel))
+        {
+            QuickError = Loc.T("QuickNoModel");
+            return;
+        }
+
+        QuickError = null;
+        QuickText = string.Empty;
+        StartConversation(ActiveProfile);
+        InputText = text;
+
+        _quickAskPending = true;
+        await SendCommand.ExecuteAsync(null);
+        _quickAskPending = false;
     }
 
     [RelayCommand(CanExecute = nameof(IsBusy))]
@@ -689,8 +1106,15 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!string.IsNullOrWhiteSpace(instructions))
             history.Add(new ChatMessage(ChatRole.System, instructions));
 
+        // Si la conversación se compactó, solo se envía el último resumen y lo que vino después.
+        var lastSummary = conversation.LastSummaryIndex;
+        if (lastSummary >= 0)
+            history.Add(new ChatMessage(ChatRole.System,
+                Loc.T("SummaryPreamble") + "\n\n" + conversation.Messages[lastSummary].Content));
+
         history.AddRange(conversation.Messages
-            .Where(m => !m.IsError && !m.IsStreaming && (!string.IsNullOrEmpty(m.Content) || m.HasAttachments))
+            .Skip(lastSummary + 1)
+            .Where(m => !m.IsSummary && !m.IsError && !m.IsStreaming && (!string.IsNullOrEmpty(m.Content) || m.HasAttachments))
             .Select(m =>
             {
                 var images = m.Attachments.Where(a => a.IsImage).ToList();
@@ -725,6 +1149,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (index <= 0) return;
 
         Conversations.Move(index, 0);
+        RefreshGroups(); // vuelve a colocarla dentro de su grupo
         SelectedConversation = conversation; // la lista puede perder la selección al mover
     }
 
@@ -765,6 +1190,13 @@ public partial class MainWindowViewModel : ViewModelBase
         EditableProfiles.Clear();
         foreach (var profile in _settings.Profiles)
             EditableProfiles.Add(new ProfileEditorViewModel(profile));
+
+        EditContextSize = ContextOptions.FirstOrDefault(o => o.Value == _settings.ContextSize) ?? ContextOptions[2];
+        EditAutoCompact = _settings.AutoCompact;
+        EditAutoCompactPercent = _settings.AutoCompactPercent;
+        EditKeepInTray = _settings.KeepInTray;
+        EditQuickAskHotkey = _settings.QuickAskHotkey;
+        EditNotifyOnReply = _settings.NotifyOnReply;
         EditTemperature = _settings.Temperature;
         EditLanguage = Loc.OptionFor(Loc.Instance.Language);
         SettingsTabIndex = 0;
@@ -840,6 +1272,32 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public ObservableCollection<ProfileEditorViewModel> EditableProfiles { get; } = new();
 
+    [ObservableProperty]
+    private ContextOption _editContextSize = ContextOptions[2];
+
+    [ObservableProperty]
+    private bool _editAutoCompact;
+
+    [ObservableProperty]
+    private double _editAutoCompactPercent;
+
+    [ObservableProperty]
+    private bool _editKeepInTray;
+
+    [ObservableProperty]
+    private bool _editQuickAskHotkey;
+
+    [ObservableProperty]
+    private bool _editNotifyOnReply;
+
+    // Valores en uso (los lee la aplicación para la bandeja, el atajo y los avisos).
+    public bool KeepInTray => _settings.KeepInTray;
+    public bool QuickAskHotkey => _settings.QuickAskHotkey;
+    public bool NotifyOnReply => _settings.NotifyOnReply;
+
+    /// <summary>Se avisa al guardar los ajustes (la aplicación aplica bandeja y atajo).</summary>
+    public event EventHandler? SettingsSaved;
+
     [RelayCommand]
     private void AddProfile() =>
         EditableProfiles.Add(new ProfileEditorViewModel(new Profile { Icon = "✨", Name = Loc.T("NewProfileName") }));
@@ -883,6 +1341,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _settings.Temperature = Math.Round(EditTemperature, 2);
         _settings.Language = EditLanguage.Code;
         Loc.Instance.SetLanguage(_settings.Language);
+        RefreshGroups(); // títulos de los grupos en el nuevo idioma
 
         _settings.Profiles = EditableProfiles.Select(p => p.ToModel()).ToList();
         if (_settings.Profiles.Count == 0)
@@ -894,6 +1353,17 @@ public partial class MainWindowViewModel : ViewModelBase
         foreach (var conversation in Conversations)
             ApplyProfileInfo(conversation);
 
+        _settings.ContextSize = EditContextSize.Value;
+        _settings.AutoCompact = EditAutoCompact;
+        _settings.AutoCompactPercent = (int)Math.Round(EditAutoCompactPercent);
+        _settings.KeepInTray = EditKeepInTray;
+        _settings.QuickAskHotkey = EditQuickAskHotkey;
+        _settings.NotifyOnReply = EditNotifyOnReply;
+        OnPropertyChanged(nameof(KeepInTray));
+        OnPropertyChanged(nameof(QuickAskHotkey));
+        OnPropertyChanged(nameof(NotifyOnReply));
+        UpdateContextUsage();
+
         Connections.Clear();
         foreach (var connection in _settings.Connections)
             Connections.Add(connection);
@@ -902,6 +1372,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         TryRun(() => _settingsService.Save(_settings));
         IsSettingsOpen = false;
+        SettingsSaved?.Invoke(this, EventArgs.Empty);
     }
 
     // ───────────────────────── Guardado ─────────────────────────
@@ -927,4 +1398,10 @@ public partial class MainWindowViewModel : ViewModelBase
             StatusDetail = Loc.T("SaveError", ex.Message);
         }
     }
+}
+
+/// <summary>Una opción del selector de tamaño de contexto.</summary>
+public sealed record ContextOption(int Value, string Label)
+{
+    public override string ToString() => Value == 0 ? Loc.T("ContextAuto") : Label;
 }

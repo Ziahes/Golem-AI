@@ -9,6 +9,33 @@ All notable changes to Golem are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-11-28
+
+### Added
+
+- **Pinned conversations and folders**: right-click a conversation to pin it to the top or move
+  it to a folder. The sidebar groups conversations into Pinned, folders and Recent, and each
+  group can be collapsed (remembered between sessions).
+- **Context window control**: choose the context size (2K to 128K tokens) in Settings → Behavior.
+  It is sent to Ollama as `num_ctx`, and a meter under the message box shows how much is in use.
+- **Compact conversation**: summarize the older part of a long conversation into a saved summary
+  with one click, or automatically when the context passes a chosen percentage. The original
+  messages stay visible, dimmed, but are no longer sent to the model.
+- **System tray**: closing the window keeps Golem running in the tray, with Open, Quick ask and
+  Exit options.
+- **Quick ask** (`Ctrl+Alt+G`): a small always-on-top window to ask Golem from anywhere in Windows.
+- **Reply notifications**: a discreet notice when an answer finishes while Golem is in the
+  background; clicking it opens the conversation.
+- New **System** section in Settings → General to turn the tray, the global shortcut and
+  notifications on or off.
+- **Windows installer**: Start menu and optional desktop shortcuts, uninstall from Windows
+  Settings, and an option to start Golem with Windows directly in the tray.
+
+### Fixed
+
+- Messages that only contained attachments were not saved.
+- The last row of the Settings tabs could be cut off when scrolling.
+
 ## [0.6.0] - 2026-11-27
 
 ### Added
@@ -133,6 +160,7 @@ for local AI models.
 - `Tmds.DBus.Protocol` is pinned to 0.21.3 to fix vulnerability
   [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) inherited from Avalonia.
 
+[0.7.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.4.0

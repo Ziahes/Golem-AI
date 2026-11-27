@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private readonly Button _profileButton;
     private readonly TextBox _searchBox;
     private readonly Border _dropOverlay;
+    private readonly TextBox _newFolderBox;
     private MainWindowViewModel? _viewModel;
     private bool _followBottom = true;
 
@@ -41,6 +42,13 @@ public partial class MainWindow : Window
         this.FindControl<Button>("AttachButton")!.Click += OnAttachButtonClick;
         _searchBox = this.FindControl<TextBox>("SearchBox")!;
         _dropOverlay = this.FindControl<Border>("DropOverlay")!;
+        _newFolderBox = this.FindControl<TextBox>("NewFolderBox")!;
+        _newFolderBox.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter || _viewModel is null) return;
+            if (_viewModel.CreateFolderCommand.CanExecute(null)) _viewModel.CreateFolderCommand.Execute(null);
+            e.Handled = true;
+        };
 
         // Renombrar conversaciones: Enter guarda, Esc cancela y al salir del cuadro también se guarda.
         AddHandler(KeyDownEvent, OnRenameKeyDown, RoutingStrategies.Tunnel);
@@ -106,6 +114,7 @@ public partial class MainWindow : Window
             _viewModel.ModelChosen -= OnModelChosen;
             _viewModel.ExportRequested -= OnExportRequested;
             _viewModel.ProfileChosen -= OnProfileChosen;
+            _viewModel.FolderPickerOpened -= OnFolderPickerOpened;
         }
 
         _viewModel = DataContext as MainWindowViewModel;
@@ -115,8 +124,13 @@ public partial class MainWindow : Window
             _viewModel.ModelChosen += OnModelChosen;
             _viewModel.ExportRequested += OnExportRequested;
             _viewModel.ProfileChosen += OnProfileChosen;
+            _viewModel.FolderPickerOpened += OnFolderPickerOpened;
         }
     }
+
+    // El menú contextual tarda un instante en cerrarse; después se da el foco al cuadro.
+    private void OnFolderPickerOpened(object? sender, EventArgs e) =>
+        DispatcherTimer.RunOnce(() => _newFolderBox.Focus(), TimeSpan.FromMilliseconds(60));
 
     // ───────────────────────── Atajos de teclado ─────────────────────────
 
@@ -152,7 +166,8 @@ public partial class MainWindow : Window
                 break;
 
             case Key.Escape when !ctrl:
-                if (vm.IsDeleteConfirmOpen) vm.CancelDeleteCommand.Execute(null);
+                if (vm.IsFolderPickerOpen) vm.CloseFolderPickerCommand.Execute(null);
+                else if (vm.IsDeleteConfirmOpen) vm.CancelDeleteCommand.Execute(null);
                 else if (vm.IsSettingsOpen) vm.CancelSettingsCommand.Execute(null);
                 else if (vm.IsBusy) vm.StopCommand.Execute(null);
                 else return;

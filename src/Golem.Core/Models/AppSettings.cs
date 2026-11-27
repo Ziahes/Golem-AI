@@ -18,6 +18,27 @@ public sealed class AppSettings
     /// <summary>Perfil con el que se crean las conversaciones nuevas.</summary>
     public string? ActiveProfileId { get; set; }
 
+    /// <summary>Tamaño de contexto en tokens (0 = el predeterminado del motor).</summary>
+    public int ContextSize { get; set; } = 8192;
+
+    /// <summary>Compactar automáticamente al llegar a cierto porcentaje del contexto.</summary>
+    public bool AutoCompact { get; set; } = true;
+
+    /// <summary>Porcentaje del contexto a partir del cual se compacta automáticamente.</summary>
+    public int AutoCompactPercent { get; set; } = 80;
+
+    /// <summary>Al cerrar la ventana, Golem sigue en la bandeja del sistema.</summary>
+    public bool KeepInTray { get; set; } = true;
+
+    /// <summary>Atajo global Ctrl+Alt+G para la pregunta rápida.</summary>
+    public bool QuickAskHotkey { get; set; } = true;
+
+    /// <summary>Avisar cuando termina una respuesta y Golem no está en primer plano.</summary>
+    public bool NotifyOnReply { get; set; } = true;
+
+    /// <summary>Grupos de la barra lateral que el usuario ha plegado ("pinned", "recent" o "folder:Nombre").</summary>
+    public List<string> CollapsedGroups { get; set; } = new();
+
     public static AppSettings CreateDefault()
     {
         var settings = new AppSettings();

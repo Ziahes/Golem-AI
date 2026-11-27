@@ -9,6 +9,36 @@ Todos los cambios relevantes de Golem se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.7.0] - 2026-11-28
+
+### Añadido
+
+- **Conversaciones fijadas y carpetas**: con clic derecho puedes fijar una conversación arriba o
+  moverla a una carpeta. La barra lateral agrupa las conversaciones en Fijadas, carpetas y
+  Recientes, y cada grupo se puede plegar (se recuerda entre sesiones).
+- **Control de la ventana de contexto**: elige el tamaño del contexto (de 2K a 128K tokens) en
+  Ajustes → Comportamiento. Se envía a Ollama como `num_ctx`, y un medidor bajo el cuadro de
+  escritura muestra cuánto está en uso.
+- **Compactar conversación**: resume la parte antigua de una conversación larga en un resumen
+  guardado con un clic, o automáticamente al pasar el porcentaje de contexto que elijas. Los
+  mensajes originales siguen visibles, atenuados, pero ya no se envían al modelo.
+- **Bandeja del sistema**: al cerrar la ventana, Golem sigue en la bandeja con las opciones
+  Abrir, Pregunta rápida y Salir.
+- **Pregunta rápida** (`Ctrl+Alt+G`): una ventana pequeña siempre encima para preguntar a Golem
+  desde cualquier parte de Windows.
+- **Avisos de respuesta**: un aviso discreto cuando termina una respuesta con Golem en segundo
+  plano; al pulsarlo se abre la conversación.
+- Nueva sección **Sistema** en Ajustes → General para activar o desactivar la bandeja, el atajo
+  global y los avisos.
+- **Instalador para Windows**: accesos directos en el menú Inicio y, opcionalmente, en el
+  escritorio, desinstalación desde Configuración de Windows y opción de arrancar Golem con
+  Windows directamente en la bandeja.
+
+### Corregido
+
+- Los mensajes que solo contenían adjuntos no se guardaban.
+- La última fila de las pestañas de Ajustes podía quedar cortada al desplazarse.
+
 ## [0.6.0] - 2026-11-27
 
 ### Añadido
@@ -137,6 +167,7 @@ independiente del motor y centrado en la privacidad.
 - Se fuerza `Tmds.DBus.Protocol` 0.21.3 para corregir la vulnerabilidad
   [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) heredada de Avalonia.
 
+[0.7.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.4.0

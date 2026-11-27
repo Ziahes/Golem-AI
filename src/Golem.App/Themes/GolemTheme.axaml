@@ -90,21 +90,55 @@
   <Style Selector="ListBox.conversations">
     <Setter Property="Background" Value="Transparent" />
   </Style>
+  <!-- El resaltado va en la fila (Border.row), no en todo el elemento, para que la
+       cabecera de grupo que puede llevar encima no se pinte como seleccionada. -->
   <Style Selector="ListBox.conversations ListBoxItem">
-    <Setter Property="Padding" Value="12,9" />
+    <Setter Property="Padding" Value="0" />
     <Setter Property="Margin" Value="0,2" />
-    <Setter Property="CornerRadius" Value="10" />
   </Style>
   <Style Selector="ListBox.conversations ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="ListBox.conversations ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
+    <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="ListBox.conversations ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="ListBox.conversations ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.conversations Border.row">
+    <Setter Property="Padding" Value="12,9" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.conversations Border.row:pointerover">
+    <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
+  </Style>
+  <Style Selector="ListBox.conversations ListBoxItem:selected Border.row">
+    <Setter Property="Background" Value="{DynamicResource SlateBrush}" />
+  </Style>
+
+  <!-- Cabecera de grupo en la barra lateral (Fijadas, carpetas, Recientes) -->
+  <Style Selector="Button.group-header">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="Margin" Value="0,6,0,2" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.group-header:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+  <Style Selector="Button.group-header:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SlateBrush}" />
   </Style>
 
@@ -112,7 +146,7 @@
   <Style Selector="ListBoxItem Button.delete">
     <Setter Property="Opacity" Value="0" />
   </Style>
-  <Style Selector="ListBoxItem:pointerover Button.delete">
+  <Style Selector="ListBoxItem Border.row:pointerover Button.delete">
     <Setter Property="Opacity" Value="1" />
   </Style>
   <Style Selector="ListBoxItem:selected Button.delete">
@@ -363,5 +397,30 @@
         </KeyFrame>
       </Animation>
     </Style.Animations>
+  </Style>
+
+  <!-- ===== Resumen de compactación y mensajes compactados ===== -->
+  <Style Selector="Border.bubble.summary">
+    <Setter Property="Background" Value="{DynamicResource WarmStoneBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource RuneDimBrush}" />
+    <Setter Property="BorderThickness" Value="1,1,1,1" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Border.bubble.compacted">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+
+  <!-- ===== Contador de contexto ===== -->
+  <Style Selector="ProgressBar.context">
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource RuneDimBrush}" />
+    <Setter Property="Background" Value="{DynamicResource SlateBrush}" />
+  </Style>
+  <Style Selector="ProgressBar.context.high">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.muted.high">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
   </Style>
 </Styles>

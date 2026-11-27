@@ -144,8 +144,13 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
         // El recuento de tokens suele llegar en el último evento, a veces sin "choices".
         if (stats is not null
             && root.TryGetProperty("usage", out var usage)
-            && usage.GetInt64OrNull("completion_tokens") is { } tokens)
-            stats.CompletionTokens = (int)tokens;
+            && usage.ValueKind == JsonValueKind.Object)
+        {
+            if (usage.GetInt64OrNull("completion_tokens") is { } tokens)
+                stats.CompletionTokens = (int)tokens;
+            if (usage.GetInt64OrNull("prompt_tokens") is { } promptTokens)
+                stats.PromptTokens = (int)promptTokens;
+        }
 
         if (!root.TryGetProperty("choices", out var choices)
             || choices.ValueKind != JsonValueKind.Array

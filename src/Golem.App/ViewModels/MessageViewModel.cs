@@ -23,10 +23,22 @@ public partial class MessageViewModel : ViewModelBase
     {
         _tokensPerSecond = model.TokensPerSecond;
         _durationSeconds = model.DurationSeconds;
+        ContextTokens = model.ContextTokens;
+        IsSummary = model.IsSummary;
     }
 
     public ChatRole Role { get; }
     public DateTime CreatedAt { get; }
+
+    /// <summary>Es un resumen creado al compactar la conversación.</summary>
+    public bool IsSummary { get; init; }
+
+    /// <summary>Contexto total usado al generar esta respuesta, si el motor lo indicó.</summary>
+    public int? ContextTokens { get; set; }
+
+    /// <summary>Mensaje anterior a un resumen: se ve atenuado y ya no se envía a la IA.</summary>
+    [ObservableProperty]
+    private bool _isCompacted;
 
     /// <summary>Archivos adjuntos (solo mensajes del usuario).</summary>
     public IReadOnlyList<Attachment> Attachments { get; }
@@ -100,7 +112,7 @@ public partial class MessageViewModel : ViewModelBase
     // ───────────── Visibilidad ─────────────
 
     /// <summary>Las respuestas de Golem se muestran con formato Markdown.</summary>
-    public bool ShowMarkdown => IsAssistant && !ShowThinking;
+    public bool ShowMarkdown => (IsAssistant || IsSummary) && !ShowThinking;
 
     /// <summary>Mensaje del usuario como texto, salvo mientras se edita.</summary>
     public bool ShowContent => IsUser && !IsEditing;
@@ -128,6 +140,8 @@ public partial class MessageViewModel : ViewModelBase
         CreatedAt = CreatedAt,
         TokensPerSecond = TokensPerSecond,
         DurationSeconds = DurationSeconds,
+        ContextTokens = ContextTokens,
+        IsSummary = IsSummary,
         Attachments = HasAttachments ? Attachments.ToList() : null
     };
 }

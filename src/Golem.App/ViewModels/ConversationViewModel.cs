@@ -17,6 +17,8 @@ public partial class ConversationViewModel : ViewModelBase
         ConnectionId = model.ConnectionId;
         Model = model.Model;
         ProfileId = model.ProfileId;
+        _isPinned = model.IsPinned;
+        _folder = model.Folder;
 
         foreach (var message in model.Messages)
             Messages.Add(new MessageViewModel(message));
@@ -33,8 +35,24 @@ public partial class ConversationViewModel : ViewModelBase
     private void UpdateLastAssistant()
     {
         var last = Messages.Count > 0 ? Messages[^1] : null;
-        foreach (var message in Messages)
+        var lastSummary = LastSummaryIndex;
+        for (var i = 0; i < Messages.Count; i++)
+        {
+            var message = Messages[i];
             message.IsLastAssistant = message == last && message.IsAssistant;
+            message.IsCompacted = i < lastSummary;
+        }
+    }
+
+    /// <summary>Posición del último resumen (-1 si la conversación no se ha compactado).</summary>
+    public int LastSummaryIndex
+    {
+        get
+        {
+            for (var i = Messages.Count - 1; i >= 0; i--)
+                if (Messages[i].IsSummary) return i;
+            return -1;
+        }
     }
 
     public string Id { get; }
@@ -53,6 +71,50 @@ public partial class ConversationViewModel : ViewModelBase
     private string _profileName = "Golem";
 
     public string ProfileLabel => $"{ProfileIcon}  {ProfileName}";
+
+    /// <summary>Fijada arriba de la lista.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GroupKey))]
+    private bool _isPinned;
+
+    /// <summary>Carpeta de la conversación (null = sin carpeta).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFolder))]
+    [NotifyPropertyChangedFor(nameof(GroupKey))]
+    private string? _folder;
+
+    public bool HasFolder => !string.IsNullOrEmpty(Folder);
+
+    /// <summary>Clave del grupo en la barra lateral.</summary>
+    public string GroupKey => IsPinned ? "pinned" : HasFolder ? "folder:" + Folder : "recent";
+
+    // ── Cabecera de grupo: la muestra el primer elemento visible de cada grupo ──
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsListItemVisible))]
+    private bool _showGroupHeader;
+
+    [ObservableProperty]
+    private string _groupTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _groupIcon = string.Empty;
+
+    [ObservableProperty]
+    private int _groupCount;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GroupChevron))]
+    private bool _isGroupCollapsed;
+
+    /// <summary>La fila de la conversación (no la cabecera) se ve.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsListItemVisible))]
+    private bool _showRow = true;
+
+    public string GroupChevron => IsGroupCollapsed ? "▸" : "▾";
+
+    public bool IsListItemVisible => ShowGroupHeader || ShowRow;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDefaultTitle))]
@@ -86,6 +148,14 @@ public partial class ConversationViewModel : ViewModelBase
     public event Action<ConversationViewModel>? DuplicateRequested;
     public event Action<ConversationViewModel>? ExportRequested;
     public event Action<ConversationViewModel>? DeleteRequested;
+    public event Action<ConversationViewModel>? PinToggled;
+    public event Action<ConversationViewModel>? MoveToFolderRequested;
+
+    [RelayCommand]
+    private void TogglePin() => PinToggled?.Invoke(this);
+
+    [RelayCommand]
+    private void MoveToFolder() => MoveToFolderRequested?.Invoke(this);
 
     [RelayCommand]
     private void Duplicate() => DuplicateRequested?.Invoke(this);
@@ -122,8 +192,10 @@ public partial class ConversationViewModel : ViewModelBase
         ConnectionId = ConnectionId,
         Model = Model,
         ProfileId = ProfileId,
+        IsPinned = IsPinned,
+        Folder = Folder,
         Messages = Messages
-            .Where(m => !m.IsError && !string.IsNullOrEmpty(m.Content))
+            .Where(m => !m.IsError && (!string.IsNullOrEmpty(m.Content) || m.HasAttachments))
             .Select(m => m.ToModel())
             .ToList()
     };

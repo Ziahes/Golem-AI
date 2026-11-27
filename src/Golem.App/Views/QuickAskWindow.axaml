@@ -1,0 +1,72 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Golem.App.ViewModels"
+        xmlns:views="using:Golem.App.Views"
+        xmlns:i18n="using:Golem.App.Localization"
+        xmlns:md="using:Golem.App.Markdown"
+        x:Class="Golem.App.Views.QuickAskWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Golem"
+        Icon="/Assets/golem.ico"
+        Width="640"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        SystemDecorations="None"
+        WindowStartupLocation="CenterScreen">
+
+  <Border Background="{DynamicResource GraniteBrush}"
+          BorderBrush="{DynamicResource RuneDimBrush}"
+          BorderThickness="1"
+          Padding="16,14">
+    <StackPanel Spacing="10">
+      <!-- Cabecera -->
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <views:GolemLogo Grid.Column="0" Width="22" Height="22" />
+        <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center"
+                   FontWeight="Bold" Text="{i18n:T QuickTitle}" />
+        <Button Grid.Column="2" x:Name="OpenMainButton" Classes="ghost" FontSize="12"
+                Foreground="{DynamicResource RuneBrush}"
+                Content="{i18n:T QuickOpen}" />
+      </Grid>
+
+      <!-- Pregunta -->
+      <Border Classes="composer">
+        <Grid ColumnDefinitions="Auto,*">
+          <Viewbox Grid.Column="0" Width="16" Height="16" Margin="0,0,12,0" VerticalAlignment="Center">
+            <Path Stroke="{DynamicResource RuneBrush}" StrokeThickness="2" StrokeJoin="Round" StrokeLineCap="Round"
+                  Data="M12 2 L19 12 L12 22 L5 12 Z M12 2 L12 22 M8.5 7 L15.5 17" />
+          </Viewbox>
+          <TextBox Grid.Column="1"
+                   x:Name="QuestionBox"
+                   Classes="composer"
+                   MinHeight="38"
+                   VerticalContentAlignment="Center"
+                   Watermark="{i18n:T QuickWatermark}"
+                   Text="{Binding QuickText}" />
+        </Grid>
+      </Border>
+
+      <TextBlock FontSize="12" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
+                 Text="{Binding QuickError}" IsVisible="{Binding HasQuickError}" />
+
+      <!-- Respuesta -->
+      <Border IsVisible="{Binding HasQuickReply}"
+              Background="{DynamicResource StoneDarkBrush}"
+              CornerRadius="12"
+              Padding="14,10">
+        <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <TextBlock Classes="muted" FontStyle="Italic" Text="{i18n:T Thinking}"
+                       IsVisible="{Binding QuickReply.ShowThinking, FallbackValue=False}" />
+            <md:MarkdownView Markdown="{Binding QuickReply.Content}"
+                             IsVisible="{Binding QuickReply.ShowMarkdown, FallbackValue=False}" />
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <TextBlock Classes="muted" FontSize="11" HorizontalAlignment="Right" Text="{i18n:T QuickHint}" />
+    </StackPanel>
+  </Border>
+</Window>

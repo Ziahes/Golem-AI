@@ -30,6 +30,9 @@ Tus conversaciones no salen de tu máquina.
 - 📝 **Respuestas enriquecidas**: Markdown, tablas y bloques de código resaltados con botón de copiar.
 - ✏️ **Editar, copiar y regenerar** mensajes, con estadísticas de velocidad en cada respuesta.
 - 💬 **Historial de conversaciones** guardado en disco, con buscador, renombrar, duplicar y exportar a Markdown.
+- 📌 **Conversaciones fijadas y carpetas** para tener la barra lateral ordenada.
+- 📏 **Control del contexto**: elige el tamaño del contexto, mira cuánto está en uso y compacta las conversaciones largas en un resumen.
+- 🗔 **Vive en la bandeja**, con **Pregunta rápida** desde cualquier sitio (`Ctrl+Alt+G`) y un aviso cuando una respuesta está lista.
 - 🌍 **Bilingüe**: interfaz en español e inglés, con cambio de idioma al instante.
 - ⚙️ **Ajustes**: conexiones ilimitadas, instrucciones del sistema, temperatura y búsqueda de actualizaciones.
 - ⌨️ **Atajos de teclado** para todo lo que haces a menudo.
@@ -37,8 +40,11 @@ Tus conversaciones no salen de tu máquina.
 
 ## 📥 Descarga
 
-Descarga el ejecutable para Windows desde la página de
-[Releases](https://github.com/Ziahes/Golem-AI/releases/latest). No necesita instalar .NET.
+Descárgalo desde la página de [Releases](https://github.com/Ziahes/Golem-AI/releases/latest). No necesita instalar .NET.
+
+- **Instalador** (`Golem-Setup-…-win-x64.exe`): añade Golem al menú Inicio, puede crear un acceso directo en el escritorio,
+  arrancarlo con Windows y desinstalarse desde Configuración de Windows.
+- **Portable** (`Golem-…-win-x64.exe`): un único archivo que puedes ejecutar desde cualquier sitio.
 
 ## 🔌 Motores compatibles
 
@@ -72,6 +78,12 @@ Para generar un ejecutable autónomo de Windows:
 dotnet publish src/Golem.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish/win-x64
 ```
 
+Para crear el instalador, publica primero y después compila el script con [Inno Setup 6](https://jrsoftware.org/isinfo.php):
+
+```bash
+ISCC.exe installer/golem.iss
+```
+
 ## 📁 Estructura
 
 ```
@@ -87,6 +99,7 @@ Golem-AI/
 │     ├─ Views/
 │     ├─ Themes/           Estilo "piedra y runa"
 │     └─ Assets/
+├─ installer/             Script del instalador de Windows (Inno Setup)
 └─ docs/
 ```
 

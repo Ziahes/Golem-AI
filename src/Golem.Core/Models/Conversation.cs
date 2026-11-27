@@ -23,5 +23,11 @@ public sealed class Conversation
     /// <summary>Perfil de la conversación (sus instrucciones se envían a la IA).</summary>
     public string? ProfileId { get; set; }
 
+    /// <summary>Fijada arriba de la lista.</summary>
+    public bool IsPinned { get; set; }
+
+    /// <summary>Carpeta en la que está agrupada (null = sin carpeta).</summary>
+    public string? Folder { get; set; }
+
     public List<ChatMessage> Messages { get; set; } = new();
 }

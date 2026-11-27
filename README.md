@@ -30,6 +30,9 @@ Your conversations never leave your computer.
 - 📝 **Rich responses**: Markdown, tables and syntax-highlighted code blocks with a copy button.
 - ✏️ **Edit, copy and regenerate** messages, with speed stats for every answer.
 - 💬 **Conversation history** saved to disk, with search, rename, duplicate and Markdown export.
+- 📌 **Pinned conversations and folders** to keep the sidebar organized.
+- 📏 **Context control**: choose the context size, see how much is used and compact long conversations into a summary.
+- 🗔 **Lives in the tray**, with **Quick ask** from anywhere (`Ctrl+Alt+G`) and a notice when an answer is ready.
 - 🌍 **Bilingual**: English and Spanish interface, switchable instantly.
 - ⚙️ **Settings**: unlimited connections, system instructions, temperature and update checks.
 - ⌨️ **Keyboard shortcuts** for everything you do often.
@@ -37,8 +40,11 @@ Your conversations never leave your computer.
 
 ## 📥 Download
 
-Get the Windows executable from the
-[Releases](https://github.com/Ziahes/Golem-AI/releases/latest) page. No .NET installation required.
+Get it from the [Releases](https://github.com/Ziahes/Golem-AI/releases/latest) page. No .NET installation required.
+
+- **Installer** (`Golem-Setup-…-win-x64.exe`): adds Golem to the Start menu, can create a desktop shortcut,
+  can start it with Windows and can be uninstalled from Windows Settings.
+- **Portable** (`Golem-…-win-x64.exe`): a single file you can run from anywhere.
 
 ## 🔌 Supported engines
 
@@ -72,6 +78,12 @@ To build a self-contained Windows executable:
 dotnet publish src/Golem.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish/win-x64
 ```
 
+To build the installer, publish first and then compile the script with [Inno Setup 6](https://jrsoftware.org/isinfo.php):
+
+```bash
+ISCC.exe installer/golem.iss
+```
+
 ## 📁 Project structure
 
 ```
@@ -87,6 +99,7 @@ Golem-AI/
 │     ├─ Views/
 │     ├─ Themes/           "Stone and rune" style
 │     └─ Assets/
+├─ installer/             Windows installer script (Inno Setup)
 └─ docs/
 ```
 
