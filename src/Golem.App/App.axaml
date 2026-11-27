@@ -1,0 +1,36 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Golem.App.App"
+             RequestedThemeVariant="Dark">
+
+  <Application.Resources>
+    <!-- Paleta Golem: piedra, granito y runa encendida -->
+    <SolidColorBrush x:Key="StoneDarkBrush" Color="#1C1E21" />
+    <SolidColorBrush x:Key="GraniteBrush" Color="#2B2E33" />
+    <SolidColorBrush x:Key="GraniteLightBrush" Color="#33373D" />
+    <SolidColorBrush x:Key="SlateBrush" Color="#45494F" />
+    <SolidColorBrush x:Key="BasaltBrush" Color="#5A5E66" />
+    <SolidColorBrush x:Key="WarmStoneBrush" Color="#2F2A22" />
+    <SolidColorBrush x:Key="RuneBrush" Color="#E8A33D" />
+    <SolidColorBrush x:Key="RuneHoverBrush" Color="#F2B65A" />
+    <SolidColorBrush x:Key="RuneDimBrush" Color="#B5792A" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#E6E2DA" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#9A968E" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#D9534F" />
+    <SolidColorBrush x:Key="OnlineBrush" Color="#6DBE6D" />
+    <SolidColorBrush x:Key="OverlayBrush" Color="#CC101214" />
+
+    <!-- Esquinas casi rectas: aspecto sólido, de piedra tallada -->
+    <CornerRadius x:Key="ControlCornerRadius">2</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">3</CornerRadius>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#E8A33D" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="avares://Golem/Themes/GolemTheme.axaml" />
+  </Application.Styles>
+</Application>

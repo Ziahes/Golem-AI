@@ -1,0 +1,166 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- ===== Ventana y texto ===== -->
+  <Style Selector="Window">
+    <Setter Property="Background" Value="{DynamicResource StoneDarkBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.title">
+    <Setter Property="FontSize" Value="22" />
+    <Setter Property="FontWeight" Value="Black" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.section">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource RuneBrush}" />
+    <Setter Property="Margin" Value="0,16,0,8" />
+  </Style>
+
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <!-- ===== Botón principal: runa ámbar ===== -->
+  <Style Selector="Button.rune">
+    <Setter Property="Background" Value="{DynamicResource RuneBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource StoneDarkBrush}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Padding" Value="16,9" />
+  </Style>
+  <Style Selector="Button.rune:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource RuneHoverBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource StoneDarkBrush}" />
+  </Style>
+  <Style Selector="Button.rune:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource RuneDimBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource StoneDarkBrush}" />
+  </Style>
+  <Style Selector="Button.rune:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+  </Style>
+
+  <!-- ===== Botón secundario: bloque de granito ===== -->
+  <Style Selector="Button.stone">
+    <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="14,8" />
+  </Style>
+  <Style Selector="Button.stone:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource RuneDimBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+
+  <!-- ===== Botón peligro (detener / borrar) ===== -->
+  <Style Selector="Button.danger">
+    <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Padding" Value="16,9" />
+  </Style>
+  <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#E46A66" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+
+  <!-- ===== Botón icono sin fondo ===== -->
+  <Style Selector="Button.ghost">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    <Setter Property="Padding" Value="6,2" />
+  </Style>
+  <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource RuneBrush}" />
+  </Style>
+
+  <!-- ===== Lista de conversaciones ===== -->
+  <Style Selector="ListBox.conversations">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.conversations ListBoxItem">
+    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="Margin" Value="0,1" />
+  </Style>
+  <Style Selector="ListBox.conversations ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
+  </Style>
+  <Style Selector="ListBox.conversations ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource RuneBrush}" />
+    <Setter Property="BorderThickness" Value="3,0,0,0" />
+  </Style>
+  <Style Selector="ListBox.conversations ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SlateBrush}" />
+  </Style>
+
+  <!-- El botón de borrar solo aparece al pasar el ratón o en la seleccionada -->
+  <Style Selector="ListBoxItem Button.delete">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="ListBoxItem:pointerover Button.delete">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="ListBoxItem:selected Button.delete">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!-- ===== Burbujas de chat ===== -->
+  <Style Selector="Border.bubble">
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="Margin" Value="0,6" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="MaxWidth" Value="820" />
+  </Style>
+  <Style Selector="Border.bubble.user">
+    <Setter Property="Background" Value="{DynamicResource WarmStoneBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource RuneDimBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style Selector="Border.bubble.assistant">
+    <Setter Property="Background" Value="{DynamicResource GraniteBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Border.bubble.error">
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.role">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+  <Style Selector="TextBlock.role.assistant">
+    <Setter Property="Foreground" Value="{DynamicResource RuneBrush}" />
+  </Style>
+
+  <!-- ===== Indicador de conexión ===== -->
+  <Style Selector="Ellipse.status">
+    <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Ellipse.status.online">
+    <Setter Property="Fill" Value="{DynamicResource OnlineBrush}" />
+  </Style>
+
+  <!-- ===== Tarjetas de ajustes ===== -->
+  <Style Selector="Border.card">
+    <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Padding" Value="14" />
+    <Setter Property="Margin" Value="0,0,0,10" />
+  </Style>
+</Styles>

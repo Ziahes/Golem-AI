@@ -1,0 +1,95 @@
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
+using Golem.Core.Models;
+
+namespace Golem.Core.Providers;
+
+/// <summary>Proveedor para la API nativa de Ollama.</summary>
+public sealed class OllamaProvider : IChatProvider
+{
+    private readonly HttpClient _http;
+    private readonly string _baseUrl;
+
+    public OllamaProvider(HttpClient http, string baseUrl)
+    {
+        _http = http;
+        _baseUrl = baseUrl.Trim().TrimEnd('/');
+    }
+
+    public async Task<IReadOnlyList<ModelInfo>> ListModelsAsync(CancellationToken ct = default)
+    {
+        using var response = await _http.GetAsync($"{_baseUrl}/api/tags", ct);
+        await response.EnsureSuccessWithDetailsAsync(ct);
+
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+
+        var result = new List<ModelInfo>();
+        if (doc.RootElement.TryGetProperty("models", out var models) && models.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var model in models.EnumerateArray())
+            {
+                var name = model.GetStringOrNull("name") ?? model.GetStringOrNull("model");
+                if (string.IsNullOrWhiteSpace(name)) continue;
+                result.Add(new ModelInfo(name, model.GetInt64OrNull("size")));
+            }
+        }
+
+        return result.OrderBy(m => m.Id, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public async IAsyncEnumerable<string> StreamChatAsync(
+        string model,
+        IReadOnlyList<ChatMessage> messages,
+        GenerationOptions options,
+        [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["model"] = model,
+            ["stream"] = true,
+            ["messages"] = messages
+                .Select(m => new Dictionary<string, string> { ["role"] = m.Role.ToApiString(), ["content"] = m.Content })
+                .ToArray(),
+            ["options"] = new Dictionary<string, object?> { ["temperature"] = options.Temperature }
+        };
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/api/chat")
+        {
+            Content = HttpHelpers.JsonBody(payload)
+        };
+
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        await response.EnsureSuccessWithDetailsAsync(ct);
+
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+
+        // Ollama envía una línea JSON por cada trozo (NDJSON).
+        while (await reader.ReadLineAsync(ct) is { } line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+
+            var (chunk, done) = ParseLine(line);
+            if (!string.IsNullOrEmpty(chunk)) yield return chunk;
+            if (done) yield break;
+        }
+    }
+
+    private static (string? Chunk, bool Done) ParseLine(string line)
+    {
+        using var doc = JsonDocument.Parse(line);
+        var root = doc.RootElement;
+
+        var error = HttpHelpers.ExtractError(root);
+        if (error is not null) throw new InvalidOperationException(error);
+
+        string? chunk = null;
+        if (root.TryGetProperty("message", out var message))
+            chunk = message.GetStringOrNull("content");
+
+        var done = root.TryGetProperty("done", out var d) && d.ValueKind == JsonValueKind.True;
+        return (chunk, done);
+    }
+}

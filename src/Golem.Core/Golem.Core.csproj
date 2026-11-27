@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Golem.Core</RootNamespace>
+    <AssemblyName>Golem.Core</AssemblyName>
+  </PropertyGroup>
+
+</Project>
