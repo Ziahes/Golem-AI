@@ -96,6 +96,12 @@ Golem-AI/
 
 Dentro encontrarás `settings.json` y la carpeta `conversations/`.
 
+## ☕ Apoyar el proyecto
+
+Golem es gratuito y de código abierto. Si te resulta útil y quieres apoyar su desarrollo, puedes invitarme a un café:
+
+[![Apoya Golem en Ko-fi](https://img.shields.io/badge/Ko--fi-Apoya%20Golem-FF5E5B?logo=ko-fi&logoColor=white&style=for-the-badge)](https://ko-fi.com/ziahes)
+
 ## 📜 Licencia
 
 [MIT](LICENSE) · [Historial de cambios](CHANGELOG.es.md)

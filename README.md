@@ -96,6 +96,12 @@ Golem-AI/
 
 Inside you will find `settings.json` and the `conversations/` folder.
 
+## ☕ Support
+
+Golem is free and open source. If it's useful to you and you'd like to support its development, you can buy me a coffee:
+
+[![Support Golem on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20Golem-FF5E5B?logo=ko-fi&logoColor=white&style=for-the-badge)](https://ko-fi.com/ziahes)
+
 ## 📜 License
 
 [MIT](LICENSE) · [Changelog](CHANGELOG.md)
