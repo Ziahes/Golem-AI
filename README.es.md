@@ -24,6 +24,8 @@ Tus conversaciones no salen de tu máquina.
 - 🟢 **Indicador de conexión**: siempre sabes si Golem está conectado.
 - 📦 **Gestor de modelos de Ollama**: descarga y borra modelos sin tocar la terminal.
 - 📎 **Archivos adjuntos**: envía texto, código y PDF al modelo, o simplemente arrástralos.
+- 🖼️ **Visión**: enseña imágenes a los modelos que pueden verlas, como `llava`, `gemma3` o `qwen2.5vl`.
+- 🎭 **Perfiles**: Programador, Traductor, Profesor, Escritor… cada uno con sus instrucciones y su modelo.
 - ⚡ **Respuestas en tiempo real** (streaming) con botón para **detener** la generación.
 - 📝 **Respuestas enriquecidas**: Markdown, tablas y bloques de código resaltados con botón de copiar.
 - ✏️ **Editar, copiar y regenerar** mensajes, con estadísticas de velocidad en cada respuesta.

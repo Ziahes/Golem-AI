@@ -16,6 +16,7 @@ public partial class ConversationViewModel : ViewModelBase
         _title = model.Title;
         ConnectionId = model.ConnectionId;
         Model = model.Model;
+        ProfileId = model.ProfileId;
 
         foreach (var message in model.Messages)
             Messages.Add(new MessageViewModel(message));
@@ -40,6 +41,18 @@ public partial class ConversationViewModel : ViewModelBase
     public DateTime CreatedAt { get; }
     public string? ConnectionId { get; set; }
     public string? Model { get; set; }
+    public string? ProfileId { get; set; }
+
+    /// <summary>Icono y nombre del perfil (los rellena el ViewModel principal).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProfileLabel))]
+    private string _profileIcon = "🪨";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProfileLabel))]
+    private string _profileName = "Golem";
+
+    public string ProfileLabel => $"{ProfileIcon}  {ProfileName}";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDefaultTitle))]
@@ -108,6 +121,7 @@ public partial class ConversationViewModel : ViewModelBase
         UpdatedAt = UpdatedAt,
         ConnectionId = ConnectionId,
         Model = Model,
+        ProfileId = ProfileId,
         Messages = Messages
             .Where(m => !m.IsError && !string.IsNullOrEmpty(m.Content))
             .Select(m => m.ToModel())

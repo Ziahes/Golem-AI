@@ -20,5 +20,8 @@ public sealed class Conversation
     /// <summary>Modelo usado por última vez en esta conversación.</summary>
     public string? Model { get; set; }
 
+    /// <summary>Perfil de la conversación (sus instrucciones se envían a la IA).</summary>
+    public string? ProfileId { get; set; }
+
     public List<ChatMessage> Messages { get; set; } = new();
 }

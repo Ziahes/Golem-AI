@@ -50,9 +50,7 @@ public sealed class OllamaProvider : IChatProvider
         {
             ["model"] = model,
             ["stream"] = true,
-            ["messages"] = messages
-                .Select(m => new Dictionary<string, string> { ["role"] = m.Role.ToApiString(), ["content"] = m.Content })
-                .ToArray(),
+            ["messages"] = messages.Select(ToOllamaMessage).ToArray(),
             ["options"] = new Dictionary<string, object?> { ["temperature"] = options.Temperature }
         };
 
@@ -76,6 +74,20 @@ public sealed class OllamaProvider : IChatProvider
             if (!string.IsNullOrEmpty(chunk)) yield return chunk;
             if (done) yield break;
         }
+    }
+
+    private static Dictionary<string, object> ToOllamaMessage(ChatMessage message)
+    {
+        var result = new Dictionary<string, object>
+        {
+            ["role"] = message.Role.ToApiString(),
+            ["content"] = message.Content
+        };
+
+        var images = message.Attachments?.Where(a => a.IsImage).Select(a => a.ImageBase64!).ToArray();
+        if (images is { Length: > 0 }) result["images"] = images;
+
+        return result;
     }
 
     private static (string? Chunk, bool Done) ParseLine(string line, GenerationStats? stats)

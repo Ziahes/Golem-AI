@@ -11,6 +11,22 @@ public static class AttachmentReader
     /// <summary>Máximo de caracteres por archivo, para no desbordar el contexto del modelo.</summary>
     public const int MaxCharacters = 120_000;
 
+    /// <summary>Tamaño máximo de una imagen adjunta.</summary>
+    public const long MaxImageBytes = 15 * 1024 * 1024;
+
+    /// <summary>Imágenes admitidas y su tipo MIME.</summary>
+    public static readonly IReadOnlyDictionary<string, string> ImageTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        [".png"] = "image/png",
+        [".jpg"] = "image/jpeg",
+        [".jpeg"] = "image/jpeg",
+        [".webp"] = "image/webp",
+        [".gif"] = "image/gif",
+        [".bmp"] = "image/bmp"
+    };
+
+    public static IEnumerable<string> ImageExtensions => ImageTypes.Keys.Select(k => k.TrimStart('.'));
+
     /// <summary>Extensiones que se ofrecen en el selector de archivos.</summary>
     public static readonly string[] SupportedExtensions =
     [
@@ -23,6 +39,21 @@ public static class AttachmentReader
     public static Attachment Read(string path)
     {
         var name = Path.GetFileName(path);
+
+        if (ImageTypes.TryGetValue(Path.GetExtension(path), out var mime))
+        {
+            var info = new FileInfo(path);
+            if (info.Length > MaxImageBytes)
+                throw new InvalidDataException($"Image larger than {MaxImageBytes / (1024 * 1024)} MB");
+
+            return new Attachment
+            {
+                Name = name,
+                ImageBase64 = Convert.ToBase64String(File.ReadAllBytes(path)),
+                MimeType = mime
+            };
+        }
+
         var text = Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase)
             ? ReadPdf(path)
             : ReadText(path);

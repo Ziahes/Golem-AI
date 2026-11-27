@@ -31,6 +31,16 @@ public partial class MainWindowViewModel : ViewModelBase
         // El idioma se aplica antes de crear nada que muestre texto.
         Loc.Instance.SetLanguage(_settings.Language);
 
+        // Perfiles: la primera vez se crean los predeterminados en el idioma de la interfaz.
+        if (_settings.Profiles.Count == 0)
+        {
+            _settings.Profiles = ProfileDefaults.Create(_settings.SystemPrompt);
+            TryRun(() => _settingsService.Save(_settings));
+        }
+        foreach (var profile in _settings.Profiles)
+            Profiles.Add(profile);
+        RebuildProfileOptions();
+
         ModelManager = new ModelManagerViewModel(Http);
         ModelManager.ModelsChanged += connection =>
         {
@@ -73,24 +83,72 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void NewConversation()
+    private void NewConversation() => StartConversation(ActiveProfile);
+
+    /// <summary>Empieza una conversación con un perfil (o reutiliza la vacía que ya hubiera).</summary>
+    private void StartConversation(Profile? profile)
     {
         // No se acumulan conversaciones vacías.
-        var empty = Conversations.FirstOrDefault(c => !c.HasMessages);
-        if (empty is not null)
+        var conversation = Conversations.FirstOrDefault(c => !c.HasMessages);
+        if (conversation is null)
         {
-            SelectedConversation = empty;
-            return;
+            conversation = Track(ConversationViewModel.CreateNew());
+            Conversations.Insert(0, conversation);
         }
 
-        var conversation = Track(ConversationViewModel.CreateNew());
-        Conversations.Insert(0, conversation);
+        if (profile is not null)
+        {
+            conversation.ProfileId = profile.Id;
+            _settings.ActiveProfileId = profile.Id;
+            RebuildProfileOptions();
+        }
+        ApplyProfileInfo(conversation);
         SelectedConversation = conversation;
+
+        // Si el perfil tiene un modelo preferido y está disponible, se selecciona.
+        if (profile?.PreferredModel is { } preferred && Models.Contains(preferred))
+            SelectedModel = preferred;
+    }
+
+    // ───── Perfiles ─────
+
+    public ObservableCollection<Profile> Profiles { get; } = new();
+    public ObservableCollection<ProfileOptionViewModel> ProfileOptions { get; } = new();
+
+    /// <summary>Avisa a la vista de que se ha elegido un perfil (para cerrar el menú).</summary>
+    public event EventHandler? ProfileChosen;
+
+    public Profile? ActiveProfile =>
+        Profiles.FirstOrDefault(p => p.Id == _settings.ActiveProfileId) ?? Profiles.FirstOrDefault();
+
+    private Profile? ProfileFor(ConversationViewModel conversation) =>
+        Profiles.FirstOrDefault(p => p.Id == conversation.ProfileId) ?? ActiveProfile;
+
+    private void ApplyProfileInfo(ConversationViewModel conversation)
+    {
+        var profile = ProfileFor(conversation);
+        conversation.ProfileIcon = profile?.Icon ?? "🪨";
+        conversation.ProfileName = profile?.Name ?? "Golem";
+    }
+
+    private void RebuildProfileOptions()
+    {
+        ProfileOptions.Clear();
+        var active = ActiveProfile;
+        foreach (var profile in Profiles)
+            ProfileOptions.Add(new ProfileOptionViewModel(profile, profile == active, ChooseProfile));
+    }
+
+    private void ChooseProfile(Profile profile)
+    {
+        ProfileChosen?.Invoke(this, EventArgs.Empty);
+        StartConversation(profile);
     }
 
     /// <summary>Escucha las acciones del menú contextual de una conversación.</summary>
     private ConversationViewModel Track(ConversationViewModel conversation)
     {
+        ApplyProfileInfo(conversation);
         conversation.DuplicateRequested += DuplicateConversation;
         conversation.ExportRequested += c => ExportRequested?.Invoke(c);
         conversation.DeleteRequested += c => RequestDelete(c);
@@ -215,7 +273,7 @@ public partial class MainWindowViewModel : ViewModelBase
             text.AppendLine(message.IsUser ? $"### {Loc.T("ExportYou")}" : "### Golem");
             text.AppendLine();
             foreach (var attachment in message.Attachments)
-                text.AppendLine($"📎 `{attachment.Name}`");
+                text.AppendLine(attachment.IsImage ? $"🖼️ `{attachment.Name}`" : $"📎 `{attachment.Name}`");
             if (message.HasAttachments) text.AppendLine();
             text.AppendLine(message.Content.Trim());
         }
@@ -627,12 +685,17 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         var history = new List<ChatMessage>();
 
-        if (!string.IsNullOrWhiteSpace(_settings.SystemPrompt))
-            history.Add(new ChatMessage(ChatRole.System, _settings.SystemPrompt));
+        var instructions = ProfileFor(conversation)?.Instructions ?? _settings.SystemPrompt;
+        if (!string.IsNullOrWhiteSpace(instructions))
+            history.Add(new ChatMessage(ChatRole.System, instructions));
 
         history.AddRange(conversation.Messages
             .Where(m => !m.IsError && !m.IsStreaming && (!string.IsNullOrEmpty(m.Content) || m.HasAttachments))
-            .Select(m => new ChatMessage(m.Role, ComposeForModel(m))));
+            .Select(m =>
+            {
+                var images = m.Attachments.Where(a => a.IsImage).ToList();
+                return new ChatMessage(m.Role, ComposeForModel(m)) { Attachments = images.Count > 0 ? images : null };
+            }));
 
         return history;
     }
@@ -643,7 +706,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!message.HasAttachments) return message.Content;
 
         var text = new StringBuilder();
-        foreach (var attachment in message.Attachments)
+        foreach (var attachment in message.Attachments.Where(a => !a.IsImage))
         {
             text.AppendLine(Loc.T("AttachmentHeader", attachment.Name));
             text.AppendLine("```");
@@ -699,6 +762,9 @@ public partial class MainWindowViewModel : ViewModelBase
             EditableConnections.Add(new ConnectionViewModel(connection));
 
         EditSystemPrompt = _settings.SystemPrompt;
+        EditableProfiles.Clear();
+        foreach (var profile in _settings.Profiles)
+            EditableProfiles.Add(new ProfileEditorViewModel(profile));
         EditTemperature = _settings.Temperature;
         EditLanguage = Loc.OptionFor(Loc.Instance.Language);
         SettingsTabIndex = 0;
@@ -772,6 +838,19 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private Task OpenUpdateAsync() => LinkHelper.OpenAsync(AvailableUpdate?.ReleaseUrl ?? UpdateChecker.ReleasesUrl);
 
+    public ObservableCollection<ProfileEditorViewModel> EditableProfiles { get; } = new();
+
+    [RelayCommand]
+    private void AddProfile() =>
+        EditableProfiles.Add(new ProfileEditorViewModel(new Profile { Icon = "✨", Name = Loc.T("NewProfileName") }));
+
+    [RelayCommand]
+    private void RemoveProfile(ProfileEditorViewModel? profile)
+    {
+        // Siempre debe quedar al menos un perfil.
+        if (profile is not null && EditableProfiles.Count > 1) EditableProfiles.Remove(profile);
+    }
+
     [RelayCommand]
     private void CancelSettings() => IsSettingsOpen = false;
 
@@ -804,6 +883,16 @@ public partial class MainWindowViewModel : ViewModelBase
         _settings.Temperature = Math.Round(EditTemperature, 2);
         _settings.Language = EditLanguage.Code;
         Loc.Instance.SetLanguage(_settings.Language);
+
+        _settings.Profiles = EditableProfiles.Select(p => p.ToModel()).ToList();
+        if (_settings.Profiles.Count == 0)
+            _settings.Profiles = ProfileDefaults.Create(_settings.SystemPrompt);
+        Profiles.Clear();
+        foreach (var profile in _settings.Profiles)
+            Profiles.Add(profile);
+        RebuildProfileOptions();
+        foreach (var conversation in Conversations)
+            ApplyProfileInfo(conversation);
 
         Connections.Clear();
         foreach (var connection in _settings.Connections)

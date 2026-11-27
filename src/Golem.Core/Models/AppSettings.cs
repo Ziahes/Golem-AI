@@ -12,6 +12,12 @@ public sealed class AppSettings
     /// <summary>Idioma de la interfaz ("es" o "en"). Si es null se usa el del sistema.</summary>
     public string? Language { get; set; }
 
+    /// <summary>Perfiles disponibles (Golem, Programador, Traductor...).</summary>
+    public List<Profile> Profiles { get; set; } = new();
+
+    /// <summary>Perfil con el que se crean las conversaciones nuevas.</summary>
+    public string? ActiveProfileId { get; set; }
+
     public static AppSettings CreateDefault()
     {
         var settings = new AppSettings();

@@ -92,9 +92,7 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
             ["model"] = model,
             ["stream"] = true,
             ["temperature"] = options.Temperature,
-            ["messages"] = messages
-                .Select(m => new Dictionary<string, string> { ["role"] = m.Role.ToApiString(), ["content"] = m.Content })
-                .ToArray()
+            ["messages"] = messages.Select(ToOpenAiMessage).ToArray()
         };
         if (includeUsage)
             payload["stream_options"] = new Dictionary<string, object> { ["include_usage"] = true };
@@ -102,6 +100,29 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
         using var request = CreateRequest(HttpMethod.Post, "chat/completions");
         request.Content = HttpHelpers.JsonBody(payload);
         return await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+    }
+
+    private static Dictionary<string, object> ToOpenAiMessage(ChatMessage message)
+    {
+        var images = message.Attachments?.Where(a => a.IsImage).ToList();
+        object content = message.Content;
+
+        // Con imágenes, el contenido es una lista de partes: texto + imágenes como data URL.
+        if (images is { Count: > 0 })
+        {
+            var parts = new List<object> { new Dictionary<string, object> { ["type"] = "text", ["text"] = message.Content } };
+            parts.AddRange(images.Select(image => new Dictionary<string, object>
+            {
+                ["type"] = "image_url",
+                ["image_url"] = new Dictionary<string, object>
+                {
+                    ["url"] = $"data:{image.MimeType ?? "image/png"};base64,{image.ImageBase64}"
+                }
+            }));
+            content = parts;
+        }
+
+        return new Dictionary<string, object> { ["role"] = message.Role.ToApiString(), ["content"] = content };
     }
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string path)

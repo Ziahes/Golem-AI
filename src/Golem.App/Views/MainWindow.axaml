@@ -6,6 +6,7 @@
         xmlns:i18n="using:Golem.App.Localization"
         xmlns:md="using:Golem.App.Markdown"
         xmlns:sys="using:System"
+        xmlns:conv="using:Golem.App.Converters"
         x:Class="Golem.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Golem"
@@ -34,13 +35,45 @@
             </StackPanel>
           </StackPanel>
 
-          <Button DockPanel.Dock="Top"
-                  Classes="rune"
-                  HorizontalAlignment="Stretch"
-                  HorizontalContentAlignment="Center"
-                  Margin="0,0,0,12"
-                  Content="{i18n:T NewConversationButton}"
-                  Command="{Binding NewConversationCommand}" />
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <Button Grid.Column="0"
+                    Classes="rune split-left"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Content="{i18n:T NewConversationButton}"
+                    Command="{Binding NewConversationCommand}" />
+            <Button Grid.Column="1"
+                    x:Name="ProfileButton"
+                    Classes="rune split-right"
+                    Margin="2,0,0,0"
+                    VerticalAlignment="Stretch"
+                    ToolTip.Tip="{i18n:T ChooseProfile}">
+              <PathIcon Width="10" Height="10" Data="M2 7 L12 17 L22 7 Z" />
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight">
+                  <Border x:DataType="vm:MainWindowViewModel" Width="260">
+                    <StackPanel>
+                      <TextBlock Classes="section" Margin="10,6,10,4" Text="{i18n:T ProfilesMenuTitle}" />
+                      <ItemsControl ItemsSource="{Binding ProfileOptions}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ProfileOptionViewModel">
+                            <Button Classes="model-option"
+                                    Classes.active="{Binding IsActive}"
+                                    Command="{Binding ChooseCommand}">
+                              <StackPanel Orientation="Horizontal" Spacing="10">
+                                <TextBlock FontSize="16" Text="{Binding Icon}" />
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+                              </StackPanel>
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </Grid>
 
           <TextBox DockPanel.Dock="Top"
                    x:Name="SearchBox"
@@ -62,6 +95,25 @@
                   Margin="0,12,0,0"
                   Content="{i18n:T SettingsButton}"
                   Command="{Binding OpenSettingsCommand}" />
+
+          <!-- Estado de la conexión (encima de Ajustes) -->
+          <Border DockPanel.Dock="Bottom"
+                  Classes="badge"
+                  HorizontalAlignment="Stretch"
+                  Margin="0,12,0,0"
+                  ToolTip.Tip="{Binding StatusDetail}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Ellipse Classes="status"
+                       Classes.online="{Binding IsConnected}"
+                       Classes.connecting="{Binding IsConnecting}"
+                       Width="8" Height="8"
+                       VerticalAlignment="Center" />
+              <TextBlock FontSize="12"
+                         VerticalAlignment="Center"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         Text="{Binding ConnectionBadge}" />
+            </StackPanel>
+          </Border>
 
           <ListBox Classes="conversations"
                    ItemsSource="{Binding Conversations}"
@@ -85,14 +137,17 @@
                   </Grid.ContextMenu>
 
                   <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                    <Panel IsVisible="{Binding !IsRenaming}">
-                      <TextBlock Text="{Binding Title}"
-                                 TextTrimming="CharacterEllipsis"
-                                 IsVisible="{Binding !HasDefaultTitle}" />
-                      <TextBlock Text="{i18n:T UntitledConversation}"
-                                 TextTrimming="CharacterEllipsis"
-                                 IsVisible="{Binding HasDefaultTitle}" />
-                    </Panel>
+                    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding !IsRenaming}">
+                      <TextBlock Grid.Column="0" Margin="0,0,6,0" Text="{Binding ProfileIcon}" />
+                      <Panel Grid.Column="1">
+                        <TextBlock Text="{Binding Title}"
+                                   TextTrimming="CharacterEllipsis"
+                                   IsVisible="{Binding !HasDefaultTitle}" />
+                        <TextBlock Text="{i18n:T UntitledConversation}"
+                                   TextTrimming="CharacterEllipsis"
+                                   IsVisible="{Binding HasDefaultTitle}" />
+                      </Panel>
+                    </Grid>
                     <TextBox Classes="rename"
                              Text="{Binding EditTitle}"
                              Watermark="{i18n:T UntitledConversation}"
@@ -122,12 +177,16 @@
         <!-- Mensajes -->
         <ScrollViewer Grid.Row="0"
                       x:Name="ChatScroll"
-                      Padding="24,56,24,12"
                       HorizontalScrollBarVisibility="Disabled">
-          <ItemsControl ItemsSource="{Binding SelectedConversation.Messages}">
+          <!-- El espacio va como margen (no como Padding del ScrollViewer) para que cuente al desplazarse -->
+          <ItemsControl ItemsSource="{Binding SelectedConversation.Messages}"
+                        Margin="24,24,24,24">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MessageViewModel">
-                <StackPanel>
+                <StackPanel Classes="message">
+                <StackPanel.RenderTransform>
+                  <TranslateTransform />
+                </StackPanel.RenderTransform>
                 <Border Classes="bubble"
                         Classes.user="{Binding IsUser}"
                         Classes.assistant="{Binding IsAssistant}"
@@ -157,13 +216,21 @@
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:Attachment">
-                          <Border Classes="chip">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                              <PathIcon Width="12" Height="12" Foreground="{DynamicResource RuneBrush}"
-                                        Data="M16.5 6 V17.5 A4 4 0 0 1 8.5 17.5 V5 A2.5 2.5 0 0 1 13.5 5 V15.5 A1 1 0 0 1 11.5 15.5 V6 H10 V15.5 A2.5 2.5 0 0 0 15 15.5 V5 A4 4 0 0 0 7 5 V17.5 A5.5 5.5 0 0 0 18 17.5 V6 Z" />
-                              <TextBlock FontSize="12" VerticalAlignment="Center" Text="{Binding Name}" />
-                            </StackPanel>
-                          </Border>
+                          <Panel>
+                            <Border Classes="thumb large"
+                                    IsVisible="{Binding IsImage}"
+                                    ToolTip.Tip="{Binding Name}">
+                              <Image Stretch="Uniform"
+                                     Source="{Binding ImageBase64, Converter={x:Static conv:Base64ImageConverter.Instance}}" />
+                            </Border>
+                            <Border Classes="chip" IsVisible="{Binding IsFile}">
+                              <StackPanel Orientation="Horizontal" Spacing="6">
+                                <PathIcon Width="12" Height="12" Foreground="{DynamicResource RuneBrush}"
+                                          Data="M16.5 6 V17.5 A4 4 0 0 1 8.5 17.5 V5 A2.5 2.5 0 0 1 13.5 5 V15.5 A1 1 0 0 1 11.5 15.5 V6 H10 V15.5 A2.5 2.5 0 0 0 15 15.5 V5 A4 4 0 0 0 7 5 V17.5 A5.5 5.5 0 0 0 18 17.5 V6 Z" />
+                                <TextBlock FontSize="12" VerticalAlignment="Center" Text="{Binding Name}" />
+                              </StackPanel>
+                            </Border>
+                          </Panel>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -275,27 +342,10 @@
           <TextBlock HorizontalAlignment="Center" FontSize="30" FontWeight="Black" Text="GOLEM" />
           <TextBlock HorizontalAlignment="Center" Classes="muted" FontSize="14"
                      Text="{i18n:T EmptyMotto}" />
+          <Border Classes="chip" HorizontalAlignment="Center" Margin="0,10,0,0">
+            <TextBlock FontSize="13" Text="{Binding SelectedConversation.ProfileLabel}" />
+          </Border>
         </StackPanel>
-
-        <!-- Estado de la conexión (arriba a la derecha) -->
-        <Border Grid.Row="0"
-                Classes="badge"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top"
-                Margin="0,14,20,0"
-                ToolTip.Tip="{Binding StatusDetail}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Ellipse Classes="status"
-                     Classes.online="{Binding IsConnected}"
-                     Classes.connecting="{Binding IsConnecting}"
-                     Width="8" Height="8"
-                     VerticalAlignment="Center" />
-            <TextBlock FontSize="12"
-                       VerticalAlignment="Center"
-                       Foreground="{DynamicResource TextMutedBrush}"
-                       Text="{Binding ConnectionBadge}" />
-          </StackPanel>
-        </Border>
 
         <!-- Entrada de texto: cápsula con el botón dentro -->
         <Border Grid.Row="1" Padding="24,8,24,18">
@@ -319,16 +369,28 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="models:Attachment">
-                <Border Classes="chip">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Width="12" Height="12" Foreground="{DynamicResource RuneBrush}"
-                              Data="M16.5 6 V17.5 A4 4 0 0 1 8.5 17.5 V5 A2.5 2.5 0 0 1 13.5 5 V15.5 A1 1 0 0 1 11.5 15.5 V6 H10 V15.5 A2.5 2.5 0 0 0 15 15.5 V5 A4 4 0 0 0 7 5 V17.5 A5.5 5.5 0 0 0 18 17.5 V6 Z" />
-                    <TextBlock FontSize="12" VerticalAlignment="Center" Text="{Binding Name}" />
-                    <Button Classes="ghost" Padding="4,0" FontSize="11" Content="✕"
+                <Panel>
+                  <Panel IsVisible="{Binding IsImage}">
+                    <Border Classes="thumb" ToolTip.Tip="{Binding Name}">
+                      <Image Stretch="UniformToFill"
+                             Source="{Binding ImageBase64, Converter={x:Static conv:Base64ImageConverter.Instance}}" />
+                    </Border>
+                    <Button Classes="thumb-remove"
+                            Content="✕"
                             Command="{ReflectionBinding $parent[Window].DataContext.RemoveAttachmentCommand}"
                             CommandParameter="{Binding}" />
-                  </StackPanel>
-                </Border>
+                  </Panel>
+                  <Border Classes="chip" IsVisible="{Binding IsFile}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <PathIcon Width="12" Height="12" Foreground="{DynamicResource RuneBrush}"
+                                Data="M16.5 6 V17.5 A4 4 0 0 1 8.5 17.5 V5 A2.5 2.5 0 0 1 13.5 5 V15.5 A1 1 0 0 1 11.5 15.5 V6 H10 V15.5 A2.5 2.5 0 0 0 15 15.5 V5 A4 4 0 0 0 7 5 V17.5 A5.5 5.5 0 0 0 18 17.5 V6 Z" />
+                      <TextBlock FontSize="12" VerticalAlignment="Center" Text="{Binding Name}" />
+                      <Button Classes="ghost" Padding="4,0" FontSize="11" Content="✕"
+                              Command="{ReflectionBinding $parent[Window].DataContext.RemoveAttachmentCommand}"
+                              CommandParameter="{Binding}" />
+                    </StackPanel>
+                  </Border>
+                </Panel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -717,17 +779,53 @@
               </ScrollViewer>
             </TabItem>
 
+            <!-- Perfiles -->
+            <TabItem Header="{i18n:T TabProfiles}">
+              <ScrollViewer Padding="8,12,8,16">
+                <StackPanel>
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,10" Text="{i18n:T ProfilesHelp}" />
+                  <ItemsControl ItemsSource="{Binding EditableProfiles}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ProfileEditorViewModel">
+                        <Border Classes="card">
+                          <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="64,*,Auto">
+                              <TextBox Grid.Column="0"
+                                       FontSize="18"
+                                       HorizontalContentAlignment="Center"
+                                       MaxLength="4"
+                                       ToolTip.Tip="{i18n:T ProfileIcon}"
+                                       Text="{Binding Icon}" />
+                              <TextBox Grid.Column="1" Margin="8,0,0,0"
+                                       Watermark="{i18n:T NameWatermark}"
+                                       Text="{Binding Name}" />
+                              <Button Grid.Column="2" Classes="ghost" Margin="8,0,0,0" Content="✕"
+                                      ToolTip.Tip="{i18n:T RemoveProfile}"
+                                      Command="{ReflectionBinding $parent[Window].DataContext.RemoveProfileCommand}"
+                                      CommandParameter="{Binding}" />
+                            </Grid>
+                            <TextBlock Classes="muted" Text="{i18n:T ProfileInstructions}" />
+                            <TextBox AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     MinHeight="70"
+                                     Text="{Binding Instructions}" />
+                            <TextBox Watermark="{i18n:T ProfileModelWatermark}"
+                                     Text="{Binding PreferredModel}" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button Classes="stone" Content="{i18n:T AddProfile}" Command="{Binding AddProfileCommand}" />
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+
             <!-- Comportamiento -->
             <TabItem Header="{i18n:T TabBehavior}">
               <ScrollViewer Padding="8,12,8,16">
                 <StackPanel>
-                  <TextBlock Classes="muted" Margin="0,0,0,6" Text="{i18n:T SystemPromptLabel}" />
-                  <TextBox AcceptsReturn="True"
-                           TextWrapping="Wrap"
-                           MinHeight="90"
-                           Text="{Binding EditSystemPrompt}" />
-
-                  <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,14,0,0">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
                     <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="{i18n:T Temperature}" />
                     <Slider Grid.Column="1"
                             Margin="14,0"

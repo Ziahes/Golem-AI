@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly ScrollViewer _chatScroll;
     private readonly TextBox _inputBox;
     private readonly Button _modelButton;
+    private readonly Button _profileButton;
     private readonly TextBox _searchBox;
     private readonly Border _dropOverlay;
     private MainWindowViewModel? _viewModel;
@@ -35,6 +36,8 @@ public partial class MainWindow : Window
         _chatScroll.ScrollChanged += OnChatScrollChanged;
 
         _modelButton.Click += OnModelButtonClick;
+        _profileButton = this.FindControl<Button>("ProfileButton")!;
+        _profileButton.Click += OnProfileButtonClick;
         this.FindControl<Button>("AttachButton")!.Click += OnAttachButtonClick;
         _searchBox = this.FindControl<TextBox>("SearchBox")!;
         _dropOverlay = this.FindControl<Border>("DropOverlay")!;
@@ -102,6 +105,7 @@ public partial class MainWindow : Window
         {
             _viewModel.ModelChosen -= OnModelChosen;
             _viewModel.ExportRequested -= OnExportRequested;
+            _viewModel.ProfileChosen -= OnProfileChosen;
         }
 
         _viewModel = DataContext as MainWindowViewModel;
@@ -110,6 +114,7 @@ public partial class MainWindow : Window
         {
             _viewModel.ModelChosen += OnModelChosen;
             _viewModel.ExportRequested += OnExportRequested;
+            _viewModel.ProfileChosen += OnProfileChosen;
         }
     }
 
@@ -204,7 +209,14 @@ public partial class MainWindow : Window
                 [
                     new FilePickerFileType(Loc.T("AttachFilter"))
                     {
-                        Patterns = AttachmentReader.SupportedExtensions.Select(ext => "*." + ext).ToArray()
+                        Patterns = AttachmentReader.SupportedExtensions
+                            .Concat(AttachmentReader.ImageExtensions)
+                            .Select(ext => "*." + ext)
+                            .ToArray()
+                    },
+                    new FilePickerFileType(Loc.T("AttachImages"))
+                    {
+                        Patterns = AttachmentReader.ImageExtensions.Select(ext => "*." + ext).ToArray()
                     },
                     new FilePickerFileType(Loc.T("AttachAll")) { Patterns = ["*"] }
                 ]
@@ -262,6 +274,19 @@ public partial class MainWindow : Window
         // El menú vive en una ventana emergente: se le pasa el contexto de datos de forma explícita.
         if (flyout.Content is Control content) content.DataContext = _viewModel;
         _viewModel.LoadModelPickerCommand.Execute(null);
+    }
+
+    /// <summary>El menú de perfiles vive en una ventana emergente: se le pasa el contexto de datos.</summary>
+    private void OnProfileButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel is not null && _profileButton.Flyout is Flyout { IsOpen: true, Content: Control content })
+            content.DataContext = _viewModel;
+    }
+
+    private void OnProfileChosen(object? sender, EventArgs e)
+    {
+        _profileButton.Flyout?.Hide();
+        _inputBox.Focus();
     }
 
     private void OnModelChosen(object? sender, EventArgs e)

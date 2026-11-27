@@ -9,6 +9,29 @@ Todos los cambios relevantes de Golem se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.6.0] - 2026-11-27
+
+### Añadido
+
+- **Imágenes para modelos con visión**: adjunta imágenes PNG, JPG, WebP, GIF o BMP (hasta 15 MB)
+  con el clip, `Ctrl+O` o arrastrándolas. Se envían de forma nativa a Ollama y como partes
+  `image_url` a los servidores compatibles con OpenAI, y se ven en miniatura en el chat.
+- **Perfiles**: empieza conversaciones como Golem, Programador, Traductor, Profesor o Escritor
+  desde la flecha junto a "Nueva conversación". Cada perfil tiene su icono, nombre,
+  instrucciones y un modelo preferido opcional, editables en la nueva pestaña Perfiles de Ajustes.
+- Icono del perfil junto a cada conversación y en la pantalla de bienvenida.
+- **Animación de mensajes**: los mensajes nuevos aparecen con un fundido y un desplazamiento suave.
+
+### Cambiado
+
+- El indicador de conexión pasa del área del chat a la barra lateral, encima de Ajustes.
+- Las instrucciones del sistema pasan a formar parte de cada perfil; la pestaña Comportamiento
+  mantiene la temperatura.
+
+### Corregido
+
+- No se podía bajar hasta el final de las respuestas largas.
+
 ## [0.5.0] - 2026-11-27
 
 ### Añadido
@@ -114,6 +137,7 @@ independiente del motor y centrado en la privacidad.
 - Se fuerza `Tmds.DBus.Protocol` 0.21.3 para corregir la vulnerabilidad
   [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) heredada de Avalonia.
 
+[0.6.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.3.0

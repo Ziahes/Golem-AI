@@ -24,6 +24,8 @@ Your conversations never leave your computer.
 - 🟢 **Connection indicator**: always know whether Golem is connected.
 - 📦 **Ollama model manager**: download and remove models without touching the terminal.
 - 📎 **File attachments**: send text, code and PDF files to the model, or just drag them in.
+- 🖼️ **Vision**: show images to models that can see, like `llava`, `gemma3` or `qwen2.5vl`.
+- 🎭 **Profiles**: Programmer, Translator, Teacher, Writer… each with its own instructions and model.
 - ⚡ **Real-time responses** (streaming) with a button to **stop** generation.
 - 📝 **Rich responses**: Markdown, tables and syntax-highlighted code blocks with a copy button.
 - ✏️ **Edit, copy and regenerate** messages, with speed stats for every answer.
