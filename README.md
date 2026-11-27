@@ -23,7 +23,9 @@ Your conversations never leave your computer.
 - 🧠 **Engine and model picker**: one click shows every engine, its status and its installed models.
 - 🟢 **Connection indicator**: always know whether Golem is connected.
 - ⚡ **Real-time responses** (streaming) with a button to **stop** generation.
-- 💬 **Conversation history** saved to disk, with automatic titles.
+- 📝 **Rich responses**: Markdown, tables and syntax-highlighted code blocks with a copy button.
+- ✏️ **Edit, copy and regenerate** messages, with speed stats for every answer.
+- 💬 **Conversation history** saved to disk, with search, rename, duplicate and Markdown export.
 - 🌍 **Bilingual**: English and Spanish interface, switchable instantly.
 - ⚙️ **Settings**: unlimited connections, system instructions and temperature.
 - 🪨 **Dark stone-and-rune interface**, built with Avalonia.

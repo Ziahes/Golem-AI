@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Golem.App.Localization;
@@ -33,10 +35,10 @@ public partial class MainWindowViewModel : ViewModelBase
             Connections.Add(connection);
 
         foreach (var conversation in _store.LoadAll())
-            Conversations.Add(new ConversationViewModel(conversation));
+            Conversations.Add(Track(new ConversationViewModel(conversation)));
 
         if (Conversations.Count == 0)
-            Conversations.Add(ConversationViewModel.CreateNew());
+            Conversations.Add(Track(ConversationViewModel.CreateNew()));
 
         SelectedConversation = Conversations[0];
         SelectedConnection = Connections.FirstOrDefault(c => c.Id == _settings.ActiveConnectionId)
@@ -68,16 +70,66 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        var conversation = ConversationViewModel.CreateNew();
+        var conversation = Track(ConversationViewModel.CreateNew());
         Conversations.Insert(0, conversation);
         SelectedConversation = conversation;
     }
 
+    /// <summary>Escucha las acciones del menú contextual de una conversación.</summary>
+    private ConversationViewModel Track(ConversationViewModel conversation)
+    {
+        conversation.DuplicateRequested += DuplicateConversation;
+        conversation.ExportRequested += c => ExportRequested?.Invoke(c);
+        conversation.DeleteRequested += c => RequestDelete(c);
+        return conversation;
+    }
+
+    // ───── Borrar (con confirmación) ─────
+
+    [ObservableProperty]
+    private bool _isDeleteConfirmOpen;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DeleteConfirmText))]
+    private ConversationViewModel? _pendingDelete;
+
+    public string DeleteConfirmText => PendingDelete is null
+        ? string.Empty
+        : Loc.T("ConfirmDeleteText", PendingDelete.HasDefaultTitle ? Loc.T("UntitledConversation") : PendingDelete.Title);
+
     [RelayCommand]
-    private void DeleteConversation(ConversationViewModel? conversation)
+    private void RequestDelete(ConversationViewModel? conversation)
     {
         if (conversation is null) return;
 
+        // Una conversación vacía se borra sin preguntar: no hay nada que perder.
+        if (!conversation.HasMessages)
+        {
+            DeleteConversation(conversation);
+            return;
+        }
+
+        PendingDelete = conversation;
+        IsDeleteConfirmOpen = true;
+    }
+
+    [RelayCommand]
+    private void ConfirmDelete()
+    {
+        IsDeleteConfirmOpen = false;
+        if (PendingDelete is { } conversation) DeleteConversation(conversation);
+        PendingDelete = null;
+    }
+
+    [RelayCommand]
+    private void CancelDelete()
+    {
+        IsDeleteConfirmOpen = false;
+        PendingDelete = null;
+    }
+
+    private void DeleteConversation(ConversationViewModel conversation)
+    {
         if (IsBusy && conversation == SelectedConversation)
             _generationCts?.Cancel();
 
@@ -86,10 +138,90 @@ public partial class MainWindowViewModel : ViewModelBase
         TryRun(() => _store.Delete(conversation.Id));
 
         if (Conversations.Count == 0)
-            Conversations.Add(ConversationViewModel.CreateNew());
+            Conversations.Add(Track(ConversationViewModel.CreateNew()));
 
         if (SelectedConversation is null || SelectedConversation == conversation)
             SelectedConversation = Conversations[Math.Clamp(index, 0, Conversations.Count - 1)];
+    }
+
+    /// <summary>Guarda el nuevo nombre de una conversación (Enter o clic fuera).</summary>
+    public void ConfirmRename(ConversationViewModel conversation)
+    {
+        if (!conversation.IsRenaming) return;
+        conversation.IsRenaming = false;
+
+        var title = conversation.EditTitle.ReplaceLineEndings(" ").Trim();
+        if (title.Length == 0 || title == conversation.Title) return;
+
+        conversation.Title = title;
+        if (conversation.HasMessages)
+            TryRun(() => _store.Save(conversation.ToModel()));
+    }
+
+    /// <summary>Descarta el cambio de nombre (Esc).</summary>
+    public void CancelRename(ConversationViewModel conversation) => conversation.IsRenaming = false;
+
+    // ───── Duplicar ─────
+
+    private void DuplicateConversation(ConversationViewModel source)
+    {
+        var model = source.ToModel();
+        model.Id = Guid.NewGuid().ToString("N");
+        model.Title = (source.HasDefaultTitle ? Loc.T("UntitledConversation") : source.Title) + Loc.T("CopySuffix");
+        model.CreatedAt = model.UpdatedAt = DateTime.Now;
+
+        var copy = Track(new ConversationViewModel(model));
+        Conversations.Insert(0, copy);
+        SelectedConversation = copy;
+        if (copy.HasMessages) TryRun(() => _store.Save(copy.ToModel()));
+        ApplySearch();
+    }
+
+    // ───── Exportar ─────
+
+    /// <summary>La vista muestra el diálogo de guardar y escribe el archivo.</summary>
+    public event Action<ConversationViewModel>? ExportRequested;
+
+    /// <summary>Convierte una conversación en un documento Markdown.</summary>
+    public string BuildMarkdown(ConversationViewModel conversation)
+    {
+        var title = conversation.HasDefaultTitle ? Loc.T("UntitledConversation") : conversation.Title;
+        var text = new StringBuilder();
+        text.AppendLine($"# {title}");
+        text.AppendLine();
+
+        var details = conversation.UpdatedAt.ToString("g");
+        if (!string.IsNullOrEmpty(conversation.Model)) details += $" · {conversation.Model}";
+        text.AppendLine($"_{Loc.T("ExportedFrom", details)}_");
+
+        foreach (var message in conversation.Messages.Where(m => !string.IsNullOrWhiteSpace(m.Content)))
+        {
+            text.AppendLine();
+            text.AppendLine("---");
+            text.AppendLine();
+            text.AppendLine(message.IsUser ? $"### {Loc.T("ExportYou")}" : "### Golem");
+            text.AppendLine();
+            text.AppendLine(message.Content.Trim());
+        }
+
+        return text.ToString();
+    }
+
+    public void ReportError(string message) => StatusDetail = message;
+
+    // ───── Buscar ─────
+
+    [ObservableProperty]
+    private string _searchText = string.Empty;
+
+    partial void OnSearchTextChanged(string value) => ApplySearch();
+
+    private void ApplySearch()
+    {
+        var query = SearchText.Trim();
+        var untitled = Loc.T("UntitledConversation");
+        foreach (var conversation in Conversations)
+            conversation.MatchesSearch = query.Length == 0 || conversation.Matches(query, untitled);
     }
 
     // ───────────────────────── Conexión y modelos ─────────────────────────
@@ -301,6 +433,53 @@ public partial class MainWindowViewModel : ViewModelBase
         conversation.Messages.Add(new MessageViewModel(ChatRole.User, text));
         if (conversation.HasDefaultTitle) conversation.Title = MakeTitle(text);
 
+        await GenerateReplyAsync(conversation, connection, model);
+    }
+
+    /// <summary>
+    /// Envía de nuevo un mensaje editado: se borra todo lo que venía después
+    /// y Golem responde otra vez desde ese punto.
+    /// </summary>
+    [RelayCommand]
+    private async Task SubmitEditAsync(MessageViewModel? message)
+    {
+        if (message is null || IsBusy || SelectedConversation is not { } conversation) return;
+
+        var index = conversation.Messages.IndexOf(message);
+        var text = message.EditText.Trim();
+        if (index < 0 || text.Length == 0) return;
+
+        for (var i = conversation.Messages.Count - 1; i > index; i--)
+            conversation.Messages.RemoveAt(i);
+
+        message.Content = text;
+        message.IsEditing = false;
+
+        if (SelectedConnection is { } connection && !string.IsNullOrEmpty(SelectedModel))
+        {
+            await GenerateReplyAsync(conversation, connection, SelectedModel);
+        }
+        else
+        {
+            conversation.UpdatedAt = DateTime.Now;
+            TryRun(() => _store.Save(conversation.ToModel()));
+        }
+    }
+
+    /// <summary>Vuelve a generar la última respuesta de la conversación.</summary>
+    [RelayCommand]
+    private async Task RegenerateAsync(MessageViewModel? message)
+    {
+        if (message is null || IsBusy) return;
+        if (SelectedConversation is not { } conversation || conversation.Messages.LastOrDefault() != message) return;
+        if (SelectedConnection is not { } connection || string.IsNullOrEmpty(SelectedModel)) return;
+
+        conversation.Messages.Remove(message);
+        await GenerateReplyAsync(conversation, connection, SelectedModel);
+    }
+
+    private async Task GenerateReplyAsync(ConversationViewModel conversation, ConnectionProfile connection, string model)
+    {
         var history = BuildHistory(conversation);
         var reply = new MessageViewModel(ChatRole.Assistant, string.Empty) { IsStreaming = true };
         conversation.Messages.Add(reply);
@@ -312,16 +491,42 @@ public partial class MainWindowViewModel : ViewModelBase
         _generationCts = new CancellationTokenSource();
         IsBusy = true;
 
+        var stats = new GenerationStats();
+        var stopwatch = Stopwatch.StartNew();
+        TimeSpan? firstChunkAt = null;
+        var chunkCount = 0;
+
         try
         {
             var provider = ProviderFactory.Create(connection, Http);
             var options = new GenerationOptions(_settings.Temperature);
 
-            await foreach (var chunk in provider.StreamChatAsync(model, history, options, _generationCts.Token))
+            await foreach (var chunk in provider.StreamChatAsync(model, history, options, stats, _generationCts.Token))
+            {
+                firstChunkAt ??= stopwatch.Elapsed;
+                chunkCount++;
                 reply.Content += chunk;
+            }
+
+            stopwatch.Stop();
 
             if (string.IsNullOrWhiteSpace(reply.Content))
+            {
                 reply.Content = Loc.T("ReplyEmpty");
+            }
+            else
+            {
+                // Tokens: los que diga el motor o, si no los da, una estimación por trozos recibidos.
+                var tokens = stats.CompletionTokens ?? chunkCount;
+                var generationTime = stats.GenerationTime
+                                     ?? stopwatch.Elapsed - (firstChunkAt ?? TimeSpan.Zero);
+
+                if (tokens > 0 && generationTime.TotalSeconds > 0)
+                {
+                    reply.TokensPerSecond = Math.Round(tokens / generationTime.TotalSeconds, 1);
+                    reply.DurationSeconds = Math.Round(stopwatch.Elapsed.TotalSeconds, 1);
+                }
+            }
         }
         catch (OperationCanceledException)
         {
@@ -386,6 +591,10 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isSettingsOpen;
 
+    /// <summary>Pestaña activa de Ajustes (0 = General, 1 = Conexiones, 2 = Comportamiento).</summary>
+    [ObservableProperty]
+    private int _settingsTabIndex;
+
     public ObservableCollection<ConnectionViewModel> EditableConnections { get; } = new();
 
     [ObservableProperty]
@@ -407,6 +616,7 @@ public partial class MainWindowViewModel : ViewModelBase
         EditSystemPrompt = _settings.SystemPrompt;
         EditTemperature = _settings.Temperature;
         EditLanguage = Loc.OptionFor(Loc.Instance.Language);
+        SettingsTabIndex = 0;
         IsSettingsOpen = true;
     }
 

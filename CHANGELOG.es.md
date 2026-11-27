@@ -9,6 +9,28 @@ Todos los cambios relevantes de Golem se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.4.0] - 2026-11-27
+
+### Añadido
+
+- **Respuestas con formato Markdown**: títulos, negritas, cursivas, tachado, listas, citas,
+  tablas, enlaces, separadores y código en línea.
+- **Bloques de código** con resaltado de sintaxis, etiqueta del lenguaje y botón de copiar.
+- **Acciones en las respuestas**: copiar una respuesta o regenerar la última.
+- **Edición de mensajes**: corriges un mensaje y Golem responde de nuevo desde ese punto.
+- **Estadísticas de cada respuesta** (tokens por segundo y tiempo total): exactas con Ollama
+  y solicitadas a los servidores compatibles con OpenAI, con una estimación como respaldo.
+- **Menú contextual de conversaciones** (clic derecho): renombrar, duplicar, exportar a
+  Markdown y borrar.
+- **Buscador de conversaciones** por título y por contenido de los mensajes.
+- **Confirmación antes de borrar** una conversación con mensajes.
+- **Ajustes organizados en pestañas**: General, Conexiones y Comportamiento.
+
+### Cambiado
+
+- El Markdown se interpreta con [Markdig](https://github.com/xoofx/markdig).
+- Los motores informan de las estadísticas de generación a través de `IChatProvider`.
+
 ## [0.3.0] - 2026-11-27
 
 ### Añadido
@@ -73,6 +95,7 @@ independiente del motor y centrado en la privacidad.
 - Se fuerza `Tmds.DBus.Protocol` 0.21.3 para corregir la vulnerabilidad
   [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) heredada de Avalonia.
 
+[0.4.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.1.0

@@ -23,7 +23,9 @@ Tus conversaciones no salen de tu máquina.
 - 🧠 **Selector de motores y modelos**: con un clic ves todos los motores, su estado y sus modelos instalados.
 - 🟢 **Indicador de conexión**: siempre sabes si Golem está conectado.
 - ⚡ **Respuestas en tiempo real** (streaming) con botón para **detener** la generación.
-- 💬 **Historial de conversaciones** guardado en disco, con títulos automáticos.
+- 📝 **Respuestas enriquecidas**: Markdown, tablas y bloques de código resaltados con botón de copiar.
+- ✏️ **Editar, copiar y regenerar** mensajes, con estadísticas de velocidad en cada respuesta.
+- 💬 **Historial de conversaciones** guardado en disco, con buscador, renombrar, duplicar y exportar a Markdown.
 - 🌍 **Bilingüe**: interfaz en español e inglés, con cambio de idioma al instante.
 - ⚙️ **Ajustes**: conexiones ilimitadas, instrucciones del sistema y temperatura.
 - 🪨 **Interfaz oscura** de piedra y runas, hecha con Avalonia.

@@ -49,22 +49,18 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
         string model,
         IReadOnlyList<ChatMessage> messages,
         GenerationOptions options,
+        GenerationStats? stats = null,
         [EnumeratorCancellation] CancellationToken ct = default)
     {
-        var payload = new Dictionary<string, object?>
+        // Se pide al servidor el recuento de tokens; si no lo admite, se repite sin pedirlo.
+        var response = await SendChatRequestAsync(model, messages, options, includeUsage: true, ct);
+        if (response.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.UnprocessableEntity)
         {
-            ["model"] = model,
-            ["stream"] = true,
-            ["temperature"] = options.Temperature,
-            ["messages"] = messages
-                .Select(m => new Dictionary<string, string> { ["role"] = m.Role.ToApiString(), ["content"] = m.Content })
-                .ToArray()
-        };
+            response.Dispose();
+            response = await SendChatRequestAsync(model, messages, options, includeUsage: false, ct);
+        }
 
-        using var request = CreateRequest(HttpMethod.Post, "chat/completions");
-        request.Content = HttpHelpers.JsonBody(payload);
-
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var _ = response;
         await response.EnsureSuccessWithDetailsAsync(ct);
 
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
@@ -79,10 +75,33 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
             if (data.Length == 0) continue;
             if (data == "[DONE]") yield break;
 
-            var (chunk, done) = ParseEvent(data);
+            var chunk = ParseEvent(data, stats);
             if (!string.IsNullOrEmpty(chunk)) yield return chunk;
-            if (done) yield break;
         }
+    }
+
+    private async Task<HttpResponseMessage> SendChatRequestAsync(
+        string model,
+        IReadOnlyList<ChatMessage> messages,
+        GenerationOptions options,
+        bool includeUsage,
+        CancellationToken ct)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["model"] = model,
+            ["stream"] = true,
+            ["temperature"] = options.Temperature,
+            ["messages"] = messages
+                .Select(m => new Dictionary<string, string> { ["role"] = m.Role.ToApiString(), ["content"] = m.Content })
+                .ToArray()
+        };
+        if (includeUsage)
+            payload["stream_options"] = new Dictionary<string, object> { ["include_usage"] = true };
+
+        using var request = CreateRequest(HttpMethod.Post, "chat/completions");
+        request.Content = HttpHelpers.JsonBody(payload);
+        return await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
     }
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string path)
@@ -93,7 +112,7 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
         return request;
     }
 
-    private static (string? Chunk, bool Done) ParseEvent(string json)
+    private static string? ParseEvent(string json, GenerationStats? stats)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -101,17 +120,19 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
         var error = HttpHelpers.ExtractError(root);
         if (error is not null) throw new InvalidOperationException(error);
 
+        // El recuento de tokens suele llegar en el último evento, a veces sin "choices".
+        if (stats is not null
+            && root.TryGetProperty("usage", out var usage)
+            && usage.GetInt64OrNull("completion_tokens") is { } tokens)
+            stats.CompletionTokens = (int)tokens;
+
         if (!root.TryGetProperty("choices", out var choices)
             || choices.ValueKind != JsonValueKind.Array
             || choices.GetArrayLength() == 0)
-            return (null, false);
+            return null;
 
-        var choice = choices[0];
-        string? chunk = null;
-        if (choice.TryGetProperty("delta", out var delta))
-            chunk = delta.GetStringOrNull("content");
-
-        var done = choice.GetStringOrNull("finish_reason") is not null;
-        return (chunk, done);
+        return choices[0].TryGetProperty("delta", out var delta)
+            ? delta.GetStringOrNull("content")
+            : null;
     }
 }

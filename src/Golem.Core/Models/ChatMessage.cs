@@ -7,6 +7,12 @@ public sealed class ChatMessage
     public string Content { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 
+    /// <summary>Velocidad de la respuesta (solo respuestas de la IA).</summary>
+    public double? TokensPerSecond { get; set; }
+
+    /// <summary>Duración total de la respuesta en segundos (solo respuestas de la IA).</summary>
+    public double? DurationSeconds { get; set; }
+
     public ChatMessage()
     {
     }

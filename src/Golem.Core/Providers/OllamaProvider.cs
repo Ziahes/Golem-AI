@@ -43,6 +43,7 @@ public sealed class OllamaProvider : IChatProvider
         string model,
         IReadOnlyList<ChatMessage> messages,
         GenerationOptions options,
+        GenerationStats? stats = null,
         [EnumeratorCancellation] CancellationToken ct = default)
     {
         var payload = new Dictionary<string, object?>
@@ -71,13 +72,13 @@ public sealed class OllamaProvider : IChatProvider
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
 
-            var (chunk, done) = ParseLine(line);
+            var (chunk, done) = ParseLine(line, stats);
             if (!string.IsNullOrEmpty(chunk)) yield return chunk;
             if (done) yield break;
         }
     }
 
-    private static (string? Chunk, bool Done) ParseLine(string line)
+    private static (string? Chunk, bool Done) ParseLine(string line, GenerationStats? stats)
     {
         using var doc = JsonDocument.Parse(line);
         var root = doc.RootElement;
@@ -90,6 +91,16 @@ public sealed class OllamaProvider : IChatProvider
             chunk = message.GetStringOrNull("content");
 
         var done = root.TryGetProperty("done", out var d) && d.ValueKind == JsonValueKind.True;
+
+        // El último trozo de Ollama trae los tokens generados y el tiempo (en nanosegundos).
+        if (done && stats is not null)
+        {
+            if (root.GetInt64OrNull("eval_count") is { } tokens)
+                stats.CompletionTokens = (int)tokens;
+            if (root.GetInt64OrNull("eval_duration") is { } nanoseconds and > 0)
+                stats.GenerationTime = TimeSpan.FromTicks(nanoseconds / 100);
+        }
+
         return (chunk, done);
     }
 }
