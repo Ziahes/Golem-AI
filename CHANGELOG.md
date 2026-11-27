@@ -1,34 +1,55 @@
-# Historial de cambios
+<p align="center">
+  <b>English</b> · <a href="CHANGELOG.es.md">Español</a>
+</p>
 
-Todos los cambios relevantes de Golem se documentan en este archivo.
+# Changelog
 
-El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
-y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
+All notable changes to Golem are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] - 2026-11-27
+
+### Added
+
+- **Bilingual interface** in English and Spanish, with a language selector in Settings
+  that switches instantly, without restarting the app.
+- **Automatic detection** of the system language on first launch.
+- Readable, translated names for engine types in the settings screen.
+- **Bilingual documentation**: `README.md` and `CHANGELOG.md` in English, `README.es.md`
+  and `CHANGELOG.es.md` in Spanish, linked to each other.
+- Download section in the README linking to the latest release.
+
+### Changed
+
+- HTTP error messages from engines are now language-neutral.
+- Untitled conversations show their placeholder name in the active language.
 
 ## [0.1.0] - 2026-11-27
 
-Primera versión pública de Golem: un cliente de escritorio para modelos de IA locales,
-independiente del motor y centrado en la privacidad.
+First public release of Golem: an engine-agnostic, privacy-focused desktop client
+for local AI models.
 
-### Añadido
+### Added
 
-- **Arquitectura multimotor** basada en la interfaz `IChatProvider`, que permite incorporar
-  nuevos motores sin modificar la aplicación.
-- **Proveedor para Ollama** mediante su API nativa (`/api/tags`, `/api/chat`).
-- **Proveedor compatible con OpenAI** (`/v1/models`, `/v1/chat/completions`), válido para
-  LM Studio, llama.cpp, LocalAI, vLLM, KoboldCpp, Jan y text-generation-webui.
-- **Respuestas en tiempo real** (streaming) con posibilidad de detener la generación.
-- **Detección automática de modelos** instalados en el motor seleccionado, con indicador
-  de estado de la conexión.
-- **Historial de conversaciones** persistente en disco, con títulos automáticos y borrado.
-- **Pantalla de ajustes** para gestionar conexiones ilimitadas, instrucciones del sistema
-  y temperatura.
-- **Identidad visual "piedra y runa"**: tema oscuro propio, logotipo e icono de la aplicación.
-- Guardado atómico de archivos para evitar pérdidas de datos ante cierres inesperados.
+- **Multi-engine architecture** based on the `IChatProvider` interface, so new engines
+  can be added without changing the app.
+- **Ollama provider** using its native API (`/api/tags`, `/api/chat`).
+- **OpenAI-compatible provider** (`/v1/models`, `/v1/chat/completions`), working with
+  LM Studio, llama.cpp, LocalAI, vLLM, KoboldCpp, Jan and text-generation-webui.
+- **Real-time responses** (streaming) with the ability to stop generation.
+- **Automatic detection** of the models installed on the selected engine, with a
+  connection status indicator.
+- **Persistent conversation history** on disk, with automatic titles and deletion.
+- **Settings screen** to manage unlimited connections, system instructions and temperature.
+- **"Stone and rune" visual identity**: custom dark theme, logo and app icon.
+- Atomic file writes to prevent data loss on unexpected shutdowns.
 
-### Seguridad
+### Security
 
-- Se fuerza `Tmds.DBus.Protocol` 0.21.3 para corregir la vulnerabilidad
-  [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) heredada de Avalonia.
+- `Tmds.DBus.Protocol` is pinned to 0.21.3 to fix vulnerability
+  [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) inherited from Avalonia.
 
+[0.2.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.1.0

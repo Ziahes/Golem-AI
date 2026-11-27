@@ -28,6 +28,7 @@ public partial class ConversationViewModel : ViewModelBase
     public string? Model { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDefaultTitle))]
     private string _title;
 
     [ObservableProperty]
@@ -38,7 +39,7 @@ public partial class ConversationViewModel : ViewModelBase
 
     public bool HasMessages => Messages.Count > 0;
 
-    public bool HasDefaultTitle => Title == Conversation.DefaultTitle;
+    public bool HasDefaultTitle => string.IsNullOrWhiteSpace(Title);
 
     public string UpdatedLabel => UpdatedAt.Date == DateTime.Today
         ? UpdatedAt.ToString("HH:mm")

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Golem.App.Localization;
 using Golem.Core.Models;
 using Golem.Core.Providers;
 using Golem.Core.Services;
@@ -22,6 +23,10 @@ public partial class MainWindowViewModel : ViewModelBase
         _settingsService = settingsService;
         _store = store;
         _settings = _settingsService.Load();
+
+        // El idioma se aplica antes de crear nada que muestre texto.
+        Loc.Instance.SetLanguage(_settings.Language);
+        _statusText = Loc.T("StatusNotConnected");
 
         foreach (var connection in _settings.Connections)
             Connections.Add(connection);
@@ -103,7 +108,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isConnected;
 
     [ObservableProperty]
-    private string _statusText = "Sin conexión";
+    private string _statusText;
 
     [ObservableProperty]
     private string? _statusDetail;
@@ -131,11 +136,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (connection is null)
         {
-            StatusText = "Ninguna conexión seleccionada";
+            StatusText = Loc.T("StatusNoConnection");
             return;
         }
 
-        StatusText = $"Conectando con {connection.Name}…";
+        StatusText = Loc.T("StatusConnecting", connection.Name);
 
         try
         {
@@ -151,8 +156,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
             IsConnected = true;
             StatusText = models.Count == 0
-                ? $"{connection.Name} · sin modelos instalados"
-                : $"{connection.Name} · {models.Count} modelo(s)";
+                ? Loc.T("StatusNoModels", connection.Name)
+                : Loc.T("StatusModels", connection.Name, models.Count);
             StatusDetail = connection.BaseUrl;
 
             SelectedModel = previousModel is not null && Models.Contains(previousModel)
@@ -163,9 +168,9 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             if (connection != SelectedConnection) return;
 
-            StatusText = $"No se pudo conectar con {connection.Name}";
+            StatusText = Loc.T("StatusFailed", connection.Name);
             StatusDetail = ex is OperationCanceledException
-                ? $"Tiempo de espera agotado ({connection.BaseUrl}). ¿Está el motor encendido?"
+                ? Loc.T("StatusTimeout", connection.BaseUrl)
                 : $"{connection.BaseUrl}\n{ex.Message}";
         }
     }
@@ -222,18 +227,18 @@ public partial class MainWindowViewModel : ViewModelBase
                 reply.Content += chunk;
 
             if (string.IsNullOrWhiteSpace(reply.Content))
-                reply.Content = "(El modelo no devolvió ninguna respuesta)";
+                reply.Content = Loc.T("ReplyEmpty");
         }
         catch (OperationCanceledException)
         {
             reply.Content = string.IsNullOrEmpty(reply.Content)
-                ? "(Detenido)"
-                : reply.Content + "\n\n(Detenido)";
+                ? Loc.T("ReplyStopped")
+                : reply.Content + "\n\n" + Loc.T("ReplyStopped");
         }
         catch (Exception ex)
         {
             reply.IsError = true;
-            reply.Content = $"⚠ No se pudo obtener respuesta de {connection.Name}.\n{ex.Message}";
+            reply.Content = Loc.T("ReplyError", connection.Name, ex.Message);
         }
         finally
         {
@@ -295,6 +300,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private double _editTemperature;
 
+    [ObservableProperty]
+    private LanguageOption _editLanguage = Loc.Languages[0];
+
     [RelayCommand]
     private void OpenSettings()
     {
@@ -304,6 +312,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         EditSystemPrompt = _settings.SystemPrompt;
         EditTemperature = _settings.Temperature;
+        EditLanguage = Loc.OptionFor(Loc.Instance.Language);
         IsSettingsOpen = true;
     }
 
@@ -314,7 +323,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private void AddConnection() =>
         EditableConnections.Add(new ConnectionViewModel(new ConnectionProfile
         {
-            Name = "Nueva conexión",
+            Name = Loc.T("NewConnectionName"),
             Kind = ProviderKind.OpenAiCompatible,
             BaseUrl = "http://localhost:1234/v1"
         }));
@@ -337,6 +346,8 @@ public partial class MainWindowViewModel : ViewModelBase
         _settings.EnsureDefaults();
         _settings.SystemPrompt = EditSystemPrompt.Trim();
         _settings.Temperature = Math.Round(EditTemperature, 2);
+        _settings.Language = EditLanguage.Code;
+        Loc.Instance.SetLanguage(_settings.Language);
 
         Connections.Clear();
         foreach (var connection in _settings.Connections)
@@ -368,7 +379,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusDetail = $"Error al guardar: {ex.Message}";
+            StatusDetail = Loc.T("SaveError", ex.Message);
         }
     }
 }

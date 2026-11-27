@@ -3,6 +3,7 @@
         xmlns:vm="using:Golem.App.ViewModels"
         xmlns:views="using:Golem.App.Views"
         xmlns:models="using:Golem.Core.Models"
+        xmlns:i18n="using:Golem.App.Localization"
         x:Class="Golem.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Golem"
@@ -27,7 +28,7 @@
             <views:GolemLogo Width="38" Height="38" />
             <StackPanel VerticalAlignment="Center">
               <TextBlock Classes="title" Text="GOLEM" />
-              <TextBlock Classes="muted" Text="Tu IA local, forjada en piedra" />
+              <TextBlock Classes="muted" Text="{i18n:T AppTagline}" />
             </StackPanel>
           </StackPanel>
 
@@ -36,7 +37,7 @@
                   HorizontalAlignment="Stretch"
                   HorizontalContentAlignment="Center"
                   Margin="0,0,0,12"
-                  Content="+  Nueva conversación"
+                  Content="{i18n:T NewConversationButton}"
                   Command="{Binding NewConversationCommand}" />
 
           <Button DockPanel.Dock="Bottom"
@@ -44,7 +45,7 @@
                   HorizontalAlignment="Stretch"
                   HorizontalContentAlignment="Center"
                   Margin="0,12,0,0"
-                  Content="⚙  Ajustes"
+                  Content="{i18n:T SettingsButton}"
                   Command="{Binding OpenSettingsCommand}" />
 
           <ListBox Classes="conversations"
@@ -54,14 +55,19 @@
               <DataTemplate x:DataType="vm:ConversationViewModel">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Title}"
+                               TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding !HasDefaultTitle}" />
+                    <TextBlock Text="{i18n:T UntitledConversation}"
+                               TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding HasDefaultTitle}" />
                     <TextBlock Classes="muted" FontSize="11" Text="{Binding UpdatedLabel}" />
                   </StackPanel>
                   <Button Grid.Column="1"
                           Classes="ghost delete"
                           Content="✕"
                           VerticalAlignment="Center"
-                          ToolTip.Tip="Borrar conversación"
+                          ToolTip.Tip="{i18n:T DeleteConversation}"
                           Command="{ReflectionBinding $parent[Window].DataContext.DeleteConversationCommand}"
                           CommandParameter="{Binding}" />
                 </Grid>
@@ -83,7 +89,7 @@
           <Grid ColumnDefinitions="Auto,Auto,Auto,*">
             <ComboBox Grid.Column="0"
                       MinWidth="170"
-                      PlaceholderText="Conexión"
+                      PlaceholderText="{i18n:T ConnectionPlaceholder}"
                       ItemsSource="{Binding Connections}"
                       SelectedItem="{Binding SelectedConnection}">
               <ComboBox.ItemTemplate>
@@ -96,7 +102,7 @@
             <ComboBox Grid.Column="1"
                       MinWidth="260"
                       Margin="10,0,0,0"
-                      PlaceholderText="Modelo"
+                      PlaceholderText="{i18n:T ModelPlaceholder}"
                       ItemsSource="{Binding Models}"
                       SelectedItem="{Binding SelectedModel}" />
 
@@ -104,7 +110,7 @@
                     Classes="stone"
                     Margin="10,0,0,0"
                     Content="⟳"
-                    ToolTip.Tip="Recargar modelos"
+                    ToolTip.Tip="{i18n:T RefreshModels}"
                     Command="{Binding RefreshModelsCommand}" />
 
             <StackPanel Grid.Column="3"
@@ -138,13 +144,16 @@
                   <StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <TextBlock Classes="role"
-                                 Classes.assistant="{Binding IsAssistant}"
-                                 Text="{Binding RoleLabel}" />
+                                 Text="{i18n:T RoleUser}"
+                                 IsVisible="{Binding IsUser}" />
+                      <TextBlock Classes="role assistant"
+                                 Text="{i18n:T RoleAssistant}"
+                                 IsVisible="{Binding IsAssistant}" />
                       <TextBlock Classes="role" Text="{Binding TimeLabel}" />
                     </StackPanel>
                     <TextBlock Classes="muted"
                                FontStyle="Italic"
-                               Text="Golem está pensando…"
+                               Text="{i18n:T Thinking}"
                                IsVisible="{Binding ShowThinking}" />
                     <SelectableTextBlock Text="{Binding Content}"
                                          TextWrapping="Wrap"
@@ -168,9 +177,9 @@
           <views:GolemLogo Width="110" Height="110" Opacity="0.9" />
           <TextBlock HorizontalAlignment="Center" FontSize="30" FontWeight="Black" Text="GOLEM" />
           <TextBlock HorizontalAlignment="Center" Classes="muted" FontSize="14"
-                     Text="Sólido. Local. Tuyo." />
+                     Text="{i18n:T EmptyMotto}" />
           <TextBlock HorizontalAlignment="Center" Classes="muted" Margin="0,12,0,0"
-                     Text="Elige una conexión y un modelo arriba y escribe tu primer mensaje." />
+                     Text="{i18n:T EmptyHint}" />
         </StackPanel>
 
         <!-- Entrada de texto -->
@@ -187,7 +196,7 @@
                      MinHeight="48"
                      MaxHeight="220"
                      VerticalContentAlignment="Center"
-                     Watermark="Escribe a Golem…   (Enter para enviar · Shift+Enter para nueva línea)"
+                     Watermark="{i18n:T InputWatermark}"
                      Text="{Binding InputText}" />
 
             <Button Grid.Column="1"
@@ -195,7 +204,7 @@
                     Margin="10,0,0,0"
                     VerticalAlignment="Stretch"
                     VerticalContentAlignment="Center"
-                    Content="Enviar"
+                    Content="{i18n:T Send}"
                     IsVisible="{Binding !IsBusy}"
                     Command="{Binding SendCommand}" />
 
@@ -204,7 +213,7 @@
                     Margin="10,0,0,0"
                     VerticalAlignment="Stretch"
                     VerticalContentAlignment="Center"
-                    Content="■  Detener"
+                    Content="{i18n:T Stop}"
                     IsVisible="{Binding IsBusy}"
                     Command="{Binding StopCommand}" />
           </Grid>
@@ -230,7 +239,7 @@
                   BorderThickness="0,0,0,1">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <views:GolemLogo Width="26" Height="26" />
-              <TextBlock Classes="title" FontSize="18" VerticalAlignment="Center" Text="Ajustes" />
+              <TextBlock Classes="title" FontSize="18" VerticalAlignment="Center" Text="{i18n:T SettingsTitle}" />
             </StackPanel>
           </Border>
 
@@ -240,16 +249,22 @@
                   BorderBrush="{DynamicResource SlateBrush}"
                   BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-              <Button Classes="stone" Content="Cancelar" Command="{Binding CancelSettingsCommand}" />
-              <Button Classes="rune" Content="Guardar" Command="{Binding SaveSettingsCommand}" />
+              <Button Classes="stone" Content="{i18n:T Cancel}" Command="{Binding CancelSettingsCommand}" />
+              <Button Classes="rune" Content="{i18n:T Save}" Command="{Binding SaveSettingsCommand}" />
             </StackPanel>
           </Border>
 
           <ScrollViewer Padding="20,0,20,16">
             <StackPanel>
-              <TextBlock Classes="section" Text="CONEXIONES" />
+              <TextBlock Classes="section" Text="{i18n:T SectionLanguage}" />
+              <TextBlock Classes="muted" Margin="0,0,0,8" Text="{i18n:T LanguageHelp}" />
+              <ComboBox MinWidth="200"
+                        ItemsSource="{x:Static i18n:Loc.Languages}"
+                        SelectedItem="{Binding EditLanguage}" />
+
+              <TextBlock Classes="section" Text="{i18n:T SectionConnections}" />
               <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,10"
-                         Text="Golem puede hablar con Ollama y con cualquier motor compatible con la API de OpenAI (LM Studio, llama.cpp, LocalAI, vLLM, KoboldCpp, Jan…)." />
+                         Text="{i18n:T ConnectionsHelp}" />
 
               <ItemsControl ItemsSource="{Binding EditableConnections}">
                 <ItemsControl.ItemTemplate>
@@ -257,24 +272,30 @@
                     <Border Classes="card">
                       <Grid ColumnDefinitions="*,190,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
                         <TextBox Grid.Row="0" Grid.Column="0"
-                                 Watermark="Nombre"
+                                 Watermark="{i18n:T NameWatermark}"
                                  Text="{Binding Name}" />
                         <ComboBox Grid.Row="0" Grid.Column="1"
                                   Margin="8,0,0,0"
                                   HorizontalAlignment="Stretch"
                                   ItemsSource="{x:Static vm:ConnectionViewModel.Kinds}"
-                                  SelectedItem="{Binding Kind}" />
+                                  SelectedItem="{Binding Kind}">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:ProviderKind">
+                              <TextBlock Text="{Binding Converter={x:Static i18n:ProviderKindConverter.Instance}}" />
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
                         <Button Grid.Row="0" Grid.Column="2"
                                 Classes="ghost"
                                 Margin="8,0,0,0"
                                 Content="✕"
-                                ToolTip.Tip="Quitar conexión"
+                                ToolTip.Tip="{i18n:T RemoveConnection}"
                                 Command="{ReflectionBinding $parent[Window].DataContext.RemoveConnectionCommand}"
                                 CommandParameter="{Binding}" />
 
                         <TextBox Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
                                  Margin="0,8,0,0"
-                                 Watermark="URL del servidor"
+                                 Watermark="{i18n:T UrlWatermark}"
                                  Text="{Binding BaseUrl}" />
                         <TextBlock Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3"
                                    Classes="muted"
@@ -283,7 +304,7 @@
                         <TextBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3"
                                  Margin="0,8,0,0"
                                  PasswordChar="•"
-                                 Watermark="Clave API (opcional)"
+                                 Watermark="{i18n:T ApiKeyWatermark}"
                                  Text="{Binding ApiKey}" />
                       </Grid>
                     </Border>
@@ -291,17 +312,17 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
 
-              <Button Classes="stone" Content="+  Añadir conexión" Command="{Binding AddConnectionCommand}" />
+              <Button Classes="stone" Content="{i18n:T AddConnection}" Command="{Binding AddConnectionCommand}" />
 
-              <TextBlock Classes="section" Text="COMPORTAMIENTO" />
-              <TextBlock Classes="muted" Margin="0,0,0,6" Text="Instrucciones del sistema (se envían al inicio de cada conversación)" />
+              <TextBlock Classes="section" Text="{i18n:T SectionBehavior}" />
+              <TextBlock Classes="muted" Margin="0,0,0,6" Text="{i18n:T SystemPromptLabel}" />
               <TextBox AcceptsReturn="True"
                        TextWrapping="Wrap"
                        MinHeight="90"
                        Text="{Binding EditSystemPrompt}" />
 
               <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,14,0,0">
-                <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="Temperatura" />
+                <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="{i18n:T Temperature}" />
                 <Slider Grid.Column="1"
                         Margin="14,0"
                         Minimum="0" Maximum="2"
@@ -315,7 +336,7 @@
                            Text="{Binding EditTemperature, StringFormat='{}{0:0.00}'}" />
               </Grid>
               <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,4,0,0"
-                         Text="Baja = respuestas más precisas y repetibles · Alta = más creativas." />
+                         Text="{i18n:T TemperatureHelp}" />
             </StackPanel>
           </ScrollViewer>
         </DockPanel>

@@ -1,0 +1,56 @@
+<p align="center">
+  <a href="CHANGELOG.md">English</a> · <b>Español</b>
+</p>
+
+# Historial de cambios
+
+Todos los cambios relevantes de Golem se documentan en este archivo.
+
+El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
+y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
+
+## [0.2.0] - 2026-11-27
+
+### Añadido
+
+- **Interfaz bilingüe** en español e inglés, con selector de idioma en Ajustes y cambio
+  al instante, sin reiniciar la aplicación.
+- **Detección automática del idioma** del sistema en el primer arranque.
+- Nombres legibles y traducidos para los tipos de motor en la pantalla de ajustes.
+- **Documentación bilingüe**: `README.md` y `CHANGELOG.md` en inglés, `README.es.md`
+  y `CHANGELOG.es.md` en español, enlazados entre sí.
+- Sección de descarga en el README con enlace al último release.
+
+### Cambiado
+
+- Los mensajes de error HTTP de los motores ahora son neutros respecto al idioma.
+- Las conversaciones sin título muestran su nombre provisional en el idioma activo.
+
+## [0.1.0] - 2026-11-27
+
+Primera versión pública de Golem: un cliente de escritorio para modelos de IA locales,
+independiente del motor y centrado en la privacidad.
+
+### Añadido
+
+- **Arquitectura multimotor** basada en la interfaz `IChatProvider`, que permite incorporar
+  nuevos motores sin modificar la aplicación.
+- **Proveedor para Ollama** mediante su API nativa (`/api/tags`, `/api/chat`).
+- **Proveedor compatible con OpenAI** (`/v1/models`, `/v1/chat/completions`), válido para
+  LM Studio, llama.cpp, LocalAI, vLLM, KoboldCpp, Jan y text-generation-webui.
+- **Respuestas en tiempo real** (streaming) con posibilidad de detener la generación.
+- **Detección automática de modelos** instalados en el motor seleccionado, con indicador
+  de estado de la conexión.
+- **Historial de conversaciones** persistente en disco, con títulos automáticos y borrado.
+- **Pantalla de ajustes** para gestionar conexiones ilimitadas, instrucciones del sistema
+  y temperatura.
+- **Identidad visual "piedra y runa"**: tema oscuro propio, logotipo e icono de la aplicación.
+- Guardado atómico de archivos para evitar pérdidas de datos ante cierres inesperados.
+
+### Seguridad
+
+- Se fuerza `Tmds.DBus.Protocol` 0.21.3 para corregir la vulnerabilidad
+  [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) heredada de Avalonia.
+
+[0.2.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.2.0
+[0.1.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.1.0

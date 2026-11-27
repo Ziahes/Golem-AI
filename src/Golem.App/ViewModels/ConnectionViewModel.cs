@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Golem.App.Localization;
 using Golem.Core.Models;
 
 namespace Golem.App.ViewModels;
@@ -32,14 +33,12 @@ public partial class ConnectionViewModel : ViewModelBase
     [ObservableProperty]
     private string _apiKey;
 
-    public string UrlHint => Kind == ProviderKind.Ollama
-        ? "Ejemplo: http://localhost:11434"
-        : "Incluye /v1 — LM Studio: http://localhost:1234/v1 · llama.cpp: http://localhost:8080/v1";
+    public string UrlHint => Loc.T(Kind == ProviderKind.Ollama ? "UrlHintOllama" : "UrlHintOpenAi");
 
     public ConnectionProfile ToModel() => new()
     {
         Id = Id,
-        Name = string.IsNullOrWhiteSpace(Name) ? "Sin nombre" : Name.Trim(),
+        Name = string.IsNullOrWhiteSpace(Name) ? Loc.T("UnnamedConnection") : Name.Trim(),
         Kind = Kind,
         BaseUrl = BaseUrl.Trim(),
         ApiKey = string.IsNullOrWhiteSpace(ApiKey) ? null : ApiKey.Trim()

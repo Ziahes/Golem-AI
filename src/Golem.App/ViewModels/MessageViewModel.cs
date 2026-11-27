@@ -18,7 +18,6 @@ public partial class MessageViewModel : ViewModelBase
 
     public bool IsUser => Role == ChatRole.User;
     public bool IsAssistant => Role == ChatRole.Assistant;
-    public string RoleLabel => IsUser ? "TÚ" : "GOLEM";
     public string TimeLabel => CreatedAt.ToString("HH:mm");
 
     [ObservableProperty]

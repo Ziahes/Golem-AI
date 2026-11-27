@@ -3,7 +3,11 @@ namespace Golem.Core.Models;
 /// <summary>Una conversación guardada en disco.</summary>
 public sealed class Conversation
 {
-    public const string DefaultTitle = "Nueva conversación";
+    /// <summary>
+    /// Título vacío = conversación sin título todavía; la interfaz muestra
+    /// "Nueva conversación" / "New conversation" según el idioma.
+    /// </summary>
+    public const string DefaultTitle = "";
 
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Title { get; set; } = DefaultTitle;

@@ -27,7 +27,7 @@ internal static class HttpHelpers
         if (detail.Length > 400) detail = detail[..400] + "…";
 
         throw new HttpRequestException(
-            $"El servidor respondió {(int)response.StatusCode} {response.ReasonPhrase}. {detail}".Trim(),
+            $"HTTP {(int)response.StatusCode} {response.ReasonPhrase}. {detail}".Trim(),
             null,
             response.StatusCode);
     }

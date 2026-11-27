@@ -17,7 +17,7 @@ public enum ProviderKind
 public sealed class ConnectionProfile
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "Nueva conexión";
+    public string Name { get; set; } = "New connection";
     public ProviderKind Kind { get; set; } = ProviderKind.Ollama;
 
     /// <summary>

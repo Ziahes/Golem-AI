@@ -1,44 +1,54 @@
 <p align="center">
+  <b>English</b> · <a href="README.es.md">Español</a>
+</p>
+
+<p align="center">
   <img src="docs/logo.png" alt="Golem" width="140" />
 </p>
 
 <h1 align="center">GOLEM</h1>
-<p align="center"><b>Tu IA local, forjada en piedra.</b><br/>Sólido. Local. Tuyo.</p>
+<p align="center"><b>Your local AI, forged in stone.</b><br/>Solid. Local. Yours.</p>
 
 ---
 
-Golem es una aplicación de escritorio para chatear con **modelos de IA que se ejecutan en tu propio equipo**.
-No depende de un único motor: se conecta a **Ollama** y a cualquier servidor **compatible con la API de OpenAI**,
-así que puedes cambiar de motor sin cambiar de programa.
+Golem is a desktop app for chatting with **AI models that run on your own machine**.
+It is not tied to a single engine: it connects to **Ollama** and to any server with an **OpenAI-compatible API**,
+so you can switch engines without switching apps.
 
-Tus conversaciones no salen de tu máquina.
+Your conversations never leave your computer.
 
-## ✨ Funciones (v0.1)
+## ✨ Features
 
-- 🔌 **Varios motores**: Ollama, LM Studio, llama.cpp, LocalAI, vLLM, KoboldCpp, Jan, text-generation-webui…
-- 🧠 **Selector de modelos**: lista automáticamente los modelos instalados en el motor elegido.
-- ⚡ **Respuestas en tiempo real** (streaming) con botón para **detener** la generación.
-- 💬 **Historial de conversaciones** guardado en disco, con títulos automáticos.
-- ⚙️ **Ajustes**: conexiones ilimitadas, instrucciones del sistema y temperatura.
-- 🪨 **Interfaz oscura** de piedra y runas, hecha con Avalonia.
+- 🔌 **Multiple engines**: Ollama, LM Studio, llama.cpp, LocalAI, vLLM, KoboldCpp, Jan, text-generation-webui…
+- 🧠 **Model picker**: automatically lists the models installed on the selected engine.
+- ⚡ **Real-time responses** (streaming) with a button to **stop** generation.
+- 💬 **Conversation history** saved to disk, with automatic titles.
+- 🌍 **Bilingual**: English and Spanish interface, switchable instantly.
+- ⚙️ **Settings**: unlimited connections, system instructions and temperature.
+- 🪨 **Dark stone-and-rune interface**, built with Avalonia.
 
-## 🔌 Motores compatibles
+## 📥 Download
 
-| Motor | Tipo en Golem | URL por defecto |
+Get the Windows executable from the
+[Releases](https://github.com/Ziahes/Golem-AI/releases/latest) page. No .NET installation required.
+
+## 🔌 Supported engines
+
+| Engine | Type in Golem | Default URL |
 |---|---|---|
-| [Ollama](https://ollama.com) | `Ollama` | `http://localhost:11434` |
-| [LM Studio](https://lmstudio.ai) | `OpenAiCompatible` | `http://localhost:1234/v1` |
-| [llama.cpp server](https://github.com/ggml-org/llama.cpp) | `OpenAiCompatible` | `http://localhost:8080/v1` |
-| [LocalAI](https://localai.io) | `OpenAiCompatible` | `http://localhost:8080/v1` |
-| [vLLM](https://github.com/vllm-project/vllm) | `OpenAiCompatible` | `http://localhost:8000/v1` |
-| [KoboldCpp](https://github.com/LostRuins/koboldcpp) | `OpenAiCompatible` | `http://localhost:5001/v1` |
-| [Jan](https://jan.ai) | `OpenAiCompatible` | `http://localhost:1337/v1` |
+| [Ollama](https://ollama.com) | Ollama | `http://localhost:11434` |
+| [LM Studio](https://lmstudio.ai) | OpenAI-compatible | `http://localhost:1234/v1` |
+| [llama.cpp server](https://github.com/ggml-org/llama.cpp) | OpenAI-compatible | `http://localhost:8080/v1` |
+| [LocalAI](https://localai.io) | OpenAI-compatible | `http://localhost:8080/v1` |
+| [vLLM](https://github.com/vllm-project/vllm) | OpenAI-compatible | `http://localhost:8000/v1` |
+| [KoboldCpp](https://github.com/LostRuins/koboldcpp) | OpenAI-compatible | `http://localhost:5001/v1` |
+| [Jan](https://jan.ai) | OpenAI-compatible | `http://localhost:1337/v1` |
 
-> Para los motores compatibles con OpenAI, la URL **debe terminar en `/v1`**.
+> For OpenAI-compatible engines, the URL **must end in `/v1`**.
 
-## 🛠️ Compilar y ejecutar
+## 🛠️ Build from source
 
-Requisitos: [.NET 10 SDK](https://dotnet.microsoft.com/download).
+Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
 git clone https://github.com/Ziahes/Golem-AI.git
@@ -46,41 +56,43 @@ cd Golem-AI
 dotnet run --project src/Golem.App
 ```
 
-También puedes abrir `Golem-AI.sln` con Visual Studio 2022/2026 o Rider.
+You can also open `Golem-AI.sln` in Visual Studio 2022/2026 or Rider.
 
-Para generar un ejecutable:
+To build a self-contained Windows executable:
 
 ```bash
-dotnet publish src/Golem.App -c Release -r win-x64 --self-contained false -o publish
+dotnet publish src/Golem.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish/win-x64
 ```
 
-## 📁 Estructura
+## 📁 Project structure
 
 ```
 Golem-AI/
 ├─ src/
-│  ├─ Golem.Core/          Lógica sin interfaz: modelos, motores y guardado
+│  ├─ Golem.Core/          UI-free logic: models, engines and storage
 │  │  ├─ Models/
-│  │  ├─ Providers/        IChatProvider, Ollama, compatible con OpenAI
-│  │  └─ Services/         Ajustes y conversaciones en JSON
-│  └─ Golem.App/           Aplicación Avalonia (MVVM)
+│  │  ├─ Providers/        IChatProvider, Ollama, OpenAI-compatible
+│  │  └─ Services/         Settings and conversations as JSON
+│  └─ Golem.App/           Avalonia app (MVVM)
+│     ├─ Localization/     English and Spanish texts
 │     ├─ ViewModels/
 │     ├─ Views/
-│     ├─ Themes/           Estilo "piedra y runa"
+│     ├─ Themes/           "Stone and rune" style
 │     └─ Assets/
 └─ docs/
 ```
 
-**Añadir un motor nuevo** es tan sencillo como implementar `IChatProvider` y registrarlo en `ProviderFactory`.
+- **Adding a new engine**: implement `IChatProvider` and register it in `ProviderFactory`.
+- **Adding or fixing texts**: edit `src/Golem.App/Localization/Strings.cs` (same key in both languages).
 
-## 💾 Dónde se guardan los datos
+## 💾 Where data is stored
 
 - Windows: `%APPDATA%\Golem-AI\`
 - Linux: `~/.config/Golem-AI/`
 - macOS: `~/Library/Application Support/Golem-AI/`
 
-Dentro encontrarás `settings.json` y la carpeta `conversations/`.
+Inside you will find `settings.json` and the `conversations/` folder.
 
-## 📜 Licencia
+## 📜 License
 
-[MIT](LICENSE)
+[MIT](LICENSE) · [Changelog](CHANGELOG.md)

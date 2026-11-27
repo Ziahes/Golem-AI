@@ -9,6 +9,9 @@ public sealed class AppSettings
     public string SystemPrompt { get; set; } = "Eres Golem, un asistente útil, directo y fiable. Responde en el idioma del usuario.";
     public double Temperature { get; set; } = 0.7;
 
+    /// <summary>Idioma de la interfaz ("es" o "en"). Si es null se usa el del sistema.</summary>
+    public string? Language { get; set; }
+
     public static AppSettings CreateDefault()
     {
         var settings = new AppSettings();
