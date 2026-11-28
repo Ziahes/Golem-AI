@@ -9,6 +9,38 @@ All notable changes to Golem are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-11-28
+
+Golem's first stable release.
+
+### Added
+
+- **Welcome screen** on first run: choose the language, detect installed engines (with a link to
+  download Ollama if none is found), download a first model with progress, and learn the basics.
+  It can be reopened from Settings → General.
+- **Projects**: sidebar folders become projects with their own instructions, preferred model,
+  workspace folder and web search, inherited by all their conversations. Right-click a project
+  header to start a conversation in it or open its settings.
+- **Memory**: Golem can remember facts about you between conversations. The model saves and forgets
+  them through tools (shown in the chat with 🧠), and you can review, edit, add and delete them in the
+  new Settings → Memory tab, or turn memory off.
+- **Collapsible reasoning** for thinking models (DeepSeek-R1, Qwen3, QwQ…), whether they write
+  `<think>` tags or the engine sends the reasoning separately, with the time spent thinking.
+- **Answer versions**: regenerating keeps the previous answers, and ‹ 2/3 › switches between them.
+- **Backups**: save conversations, settings, profiles, projects and memory to a single file and
+  restore them later (a safety copy of the current data is made first).
+- **Import** conversations from ChatGPT (export .zip) and Open WebUI (.json).
+- **New icon**: a carved stone golem head whose eyes and rune follow the theme color.
+
+### Changed
+
+- Reasoning is no longer copied or sent back to the model, saving context.
+- Sidebar folders are now called projects.
+
+### Fixed
+
+- Links could not open while Golem was running hidden in the tray.
+
 ## [0.9.0] - 2026-11-28
 
 ### Added
@@ -200,6 +232,7 @@ for local AI models.
 - `Tmds.DBus.Protocol` is pinned to 0.21.3 to fix vulnerability
   [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) inherited from Avalonia.
 
+[1.0.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v1.0.0
 [0.9.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.9.0
 [0.8.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.7.0

@@ -132,12 +132,28 @@
                         IsVisible="{Binding ShowGroupHeader}"
                         Command="{ReflectionBinding $parent[Window].DataContext.ToggleGroupCommand}"
                         CommandParameter="{Binding}">
-                  <Grid ColumnDefinitions="14,Auto,*,Auto">
+                  <Panel>
+                  <!-- Proyecto: clic derecho para una conversación nueva o sus ajustes -->
+                  <Grid ColumnDefinitions="14,Auto,*,Auto" Background="Transparent" IsVisible="{Binding IsProjectGroup}">
+                    <Grid.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Header="{i18n:T ProjectNew}" Command="{Binding NewInProjectCommand}" />
+                        <MenuItem Header="{i18n:T ProjectEdit}" Command="{Binding EditProjectCommand}" />
+                      </ContextMenu>
+                    </Grid.ContextMenu>
                     <TextBlock Grid.Column="0" Text="{Binding GroupChevron}" />
                     <TextBlock Grid.Column="1" Margin="0,0,6,0" Text="{Binding GroupIcon}" />
                     <TextBlock Grid.Column="2" Text="{Binding GroupTitle}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Grid.Column="3" Margin="6,0,0,0" Text="{Binding GroupCount}" />
                   </Grid>
+                  <!-- Fijadas y Recientes -->
+                  <Grid ColumnDefinitions="14,Auto,*,Auto" IsVisible="{Binding !IsProjectGroup}">
+                    <TextBlock Grid.Column="0" Text="{Binding GroupChevron}" />
+                    <TextBlock Grid.Column="1" Margin="0,0,6,0" Text="{Binding GroupIcon}" />
+                    <TextBlock Grid.Column="2" Text="{Binding GroupTitle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="3" Margin="6,0,0,0" Text="{Binding GroupCount}" />
+                  </Grid>
+                  </Panel>
                 </Button>
                 <Border Classes="row" IsVisible="{Binding ShowRow}">
                 <Grid ColumnDefinitions="*,Auto" Background="Transparent">
@@ -314,7 +330,24 @@
                       </StackPanel>
                     </StackPanel>
                     <!-- Respuestas de Golem: con formato Markdown -->
-                    <md:MarkdownView Markdown="{Binding Content}"
+                    <!-- Razonamiento del modelo, plegable -->
+                    <StackPanel IsVisible="{Binding HasThinking}" Margin="0,0,0,8">
+                      <Button Classes="thinking-toggle" Command="{Binding ToggleThinkingCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock Width="10" Text="{Binding ThinkingChevron}" />
+                          <TextBlock Text="💭" />
+                          <TextBlock Classes.reasoning="{Binding IsReasoning}" Text="{Binding ThinkingLabel}" />
+                        </StackPanel>
+                      </Button>
+                      <Border Classes="thinking" IsVisible="{Binding IsThinkingExpanded}">
+                        <SelectableTextBlock TextWrapping="Wrap"
+                                             FontSize="13"
+                                             LineHeight="20"
+                                             Foreground="{DynamicResource TextMutedBrush}"
+                                             Text="{Binding ThinkingText}" />
+                      </Border>
+                    </StackPanel>
+                    <md:MarkdownView Markdown="{Binding AnswerText}"
                                      IsVisible="{Binding ShowMarkdown}" />
                   </StackPanel>
                 </Border>
@@ -352,6 +385,16 @@
                             Margin="4,0,0,4"
                             HorizontalAlignment="Left"
                             IsVisible="{Binding ShowActions}">
+                  <!-- Versiones: ◀ 2/3 ▶ -->
+                  <StackPanel Orientation="Horizontal" Spacing="0" Margin="0,0,4,0" IsVisible="{Binding HasVersions}">
+                    <Button Classes="ghost action" Content="‹" FontSize="16" Padding="8,0"
+                            ToolTip.Tip="{i18n:T PreviousVersion}"
+                            Command="{Binding PreviousVersionCommand}" />
+                    <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center" Text="{Binding VersionLabel}" />
+                    <Button Classes="ghost action" Content="›" FontSize="16" Padding="8,0"
+                            ToolTip.Tip="{i18n:T NextVersion}"
+                            Command="{Binding NextVersionCommand}" />
+                  </StackPanel>
                   <Button Classes="ghost action"
                           ToolTip.Tip="{i18n:T Copy}"
                           Command="{Binding CopyCommand}">
@@ -600,6 +643,12 @@
                 Margin="14,0">
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <Border Classes="chip workspace"
+                      IsVisible="{Binding HasProjectInfo}"
+                      ToolTip.Tip="{Binding ProjectInfo}">
+                <TextBlock FontSize="11" VerticalAlignment="Center" MaxWidth="200" TextTrimming="CharacterEllipsis"
+                           Text="{Binding ProjectChipText}" />
+              </Border>
+              <Border Classes="chip workspace"
                       IsVisible="{Binding SelectedConversation.HasWorkspace, FallbackValue=False}"
                       ToolTip.Tip="{Binding SelectedConversation.WorkspaceFolder}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -753,6 +802,18 @@
                              TextWrapping="Wrap"
                              Text="{Binding UpdateStatus}"
                              IsVisible="{Binding HasUpdateStatus}" />
+
+                  <TextBlock Classes="section" Text="{i18n:T SectionData}" />
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8" Text="{i18n:T DataHelp}" />
+                  <WrapPanel>
+                    <Button x:Name="BackupButton" Classes="stone" Margin="0,0,8,8" Content="{i18n:T BackupCreate}" />
+                    <Button x:Name="RestoreButton" Classes="stone" Margin="0,0,8,8" Content="{i18n:T BackupRestore}" />
+                    <Button x:Name="ImportButton" Classes="stone" Margin="0,0,8,8" Content="{i18n:T ImportChats}" />
+                    <Button x:Name="DataFolderButton" Classes="ghost" Margin="0,0,8,8" Content="{i18n:T OpenDataFolder}" />
+                    <Button Classes="ghost" Margin="0,0,8,8" Content="{i18n:T WelcomeShowAgain}" Command="{Binding ShowWelcomeCommand}" />
+                  </WrapPanel>
+                  <TextBlock FontSize="13" TextWrapping="Wrap"
+                             Text="{Binding DataStatus}" IsVisible="{Binding HasDataStatus}" />
 
                   <TextBlock Classes="section" Text="{i18n:T SectionSystem}" />
                   <StackPanel Spacing="6">
@@ -1000,6 +1061,39 @@
             </TabItem>
 
             <!-- Comportamiento -->
+            <TabItem Header="{i18n:T TabMemory}">
+              <ScrollViewer>
+                <StackPanel Margin="8,12,8,16" Spacing="8">
+                  <CheckBox Content="{i18n:T MemoryEnabledLabel}" IsChecked="{Binding EditMemoryEnabled}" />
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,6" Text="{i18n:T MemoryHelp}" />
+
+                  <TextBlock Classes="muted" FontStyle="Italic" Text="{i18n:T MemoryEmpty}"
+                             IsVisible="{Binding !EditableMemories.Count}" />
+                  <ItemsControl ItemsSource="{Binding EditableMemories}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MemoryItemViewModel">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,6">
+                          <TextBlock Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0" Text="🧠" />
+                          <TextBox Grid.Column="1" TextWrapping="Wrap" Text="{Binding Text}" ToolTip.Tip="{Binding DateLabel}" />
+                          <Button Grid.Column="2" Classes="ghost" Margin="6,0,0,0" Content="✕"
+                                  Command="{ReflectionBinding $parent[Window].DataContext.RemoveMemoryCommand}"
+                                  CommandParameter="{Binding}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                    <TextBox x:Name="NewMemoryBox" Grid.Column="0"
+                             Watermark="{i18n:T MemoryAddPlaceholder}"
+                             Text="{Binding NewMemoryText}" />
+                    <Button Grid.Column="1" Classes="stone" Margin="8,0,0,0"
+                            Content="{i18n:T MemoryAdd}" Command="{Binding AddMemoryCommand}" />
+                  </Grid>
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+
             <TabItem Header="{i18n:T TabBehavior}">
               <ScrollViewer>
                 <StackPanel Margin="8,12,8,16">
@@ -1125,6 +1219,199 @@
                     Command="{Binding RemoveFromFolderCommand}" />
             <Button Grid.Column="2" Classes="stone" Content="{i18n:T Cancel}" Command="{Binding CloseFolderPickerCommand}" />
           </Grid>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- ═══════════════════ Bienvenida (primera vez) ═══════════════════ -->
+    <Border Background="{DynamicResource OverlayBrush}" IsVisible="{Binding IsWelcomeOpen}">
+      <Border Width="560"
+              MinHeight="430"
+              Padding="32,28"
+              Background="{DynamicResource GraniteBrush}"
+              BorderBrush="{DynamicResource SlateBrush}"
+              BorderThickness="1"
+              CornerRadius="18"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              DataContext="{Binding Welcome}">
+        <DockPanel x:DataType="vm:WelcomeViewModel">
+          <!-- Botones -->
+          <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,20,0,0">
+            <Button Grid.Column="0" Classes="ghost" Content="{i18n:T WelcomeSkip}" Command="{Binding SkipCommand}" />
+            <TextBlock Grid.Column="1" Classes="muted" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Text="{Binding StepLabel}" />
+            <Button Grid.Column="2" Classes="stone" Margin="0,0,10,0" Content="{i18n:T WelcomeBack}"
+                    IsVisible="{Binding CanGoBack}" Command="{Binding BackCommand}" />
+            <Button Grid.Column="3" Classes="rune" Content="{Binding NextText}" Command="{Binding NextCommand}" />
+          </Grid>
+
+          <Panel>
+            <!-- 1. Bienvenida e idioma -->
+            <StackPanel Spacing="14" IsVisible="{Binding IsStepLanguage}" HorizontalAlignment="Center">
+              <views:GolemLogo Width="96" Height="96" HorizontalAlignment="Center" />
+              <TextBlock Classes="title" FontSize="24" HorizontalAlignment="Center" Text="{i18n:T WelcomeTitle}" />
+              <TextBlock Classes="muted" FontSize="14" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"
+                         Text="{i18n:T WelcomeIntro}" />
+              <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,10,0,0">
+                <TextBlock VerticalAlignment="Center" Text="{i18n:T SectionLanguage}" Classes="muted" />
+                <ComboBox MinWidth="180" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" />
+              </StackPanel>
+            </StackPanel>
+
+            <!-- 2. Motor -->
+            <StackPanel Spacing="12" IsVisible="{Binding IsStepEngine}">
+              <TextBlock Classes="title" FontSize="20" Text="{i18n:T WelcomeEngineTitle}" />
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{i18n:T WelcomeEngineIntro}" />
+              <TextBlock Classes="muted" FontStyle="Italic" Text="{i18n:T WelcomeDetecting}" IsVisible="{Binding IsDetecting}" />
+              <ItemsControl ItemsSource="{Binding Engines}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:EngineStatus">
+                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
+                      <Ellipse Grid.Column="0" Width="9" Height="9" Margin="0,0,10,0" VerticalAlignment="Center"
+                               Classes="status" Classes.online="{Binding IsOnline}" />
+                      <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Name}" />
+                      <TextBlock Grid.Column="2" Classes="muted" FontSize="12" VerticalAlignment="Center" Text="{Binding StatusText}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Border Classes="tool" IsVisible="{Binding NoEngine}">
+                <StackPanel Spacing="10">
+                  <TextBlock TextWrapping="Wrap" Text="{i18n:T WelcomeNoEngine}" />
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Classes="rune" Content="{i18n:T WelcomeDownloadOllama}" Command="{Binding OpenOllamaDownloadCommand}" />
+                    <Button Classes="stone" Content="{i18n:T WelcomeRecheck}" Command="{Binding DetectCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <!-- 3. Modelo -->
+            <StackPanel Spacing="12" IsVisible="{Binding IsStepModel}">
+              <TextBlock Classes="title" FontSize="20" Text="{i18n:T WelcomeModelTitle}" />
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{i18n:T WelcomeNoEngineLater}" IsVisible="{Binding !HasEngine}" />
+
+              <StackPanel Spacing="8" IsVisible="{Binding HasModels}">
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="{i18n:T WelcomeModelPick}" />
+                <ComboBox MinWidth="300" ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}" />
+              </StackPanel>
+
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{i18n:T WelcomeLoadInEngine}" IsVisible="{Binding ShowLoadInEngine}" />
+
+              <StackPanel Spacing="8" IsVisible="{Binding ShowSuggestions}">
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="{i18n:T WelcomeModelSuggest}" />
+                <ItemsControl ItemsSource="{x:Static vm:WelcomeViewModel.Suggestions}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SuggestedModel">
+                      <Border Classes="tool" Classes.recommended="{Binding Recommended}" Margin="0,0,0,6" HorizontalAlignment="Stretch" MaxWidth="10000">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <StackPanel Grid.Column="0" Spacing="2">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
+                              <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center" Text="{Binding SizeLabel}" />
+                            </StackPanel>
+                            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding Description}" />
+                          </StackPanel>
+                          <Button Grid.Column="1" Classes="stone" VerticalAlignment="Center" Margin="10,0,0,0"
+                                  Content="{i18n:T WelcomeDownload}"
+                                  Command="{ReflectionBinding $parent[Window].DataContext.Welcome.PullCommand}"
+                                  CommandParameter="{Binding}" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <StackPanel Spacing="6" IsVisible="{Binding IsPulling}">
+                <ProgressBar Minimum="0" Maximum="100" Value="{Binding PullPercent}" />
+                <Button Classes="ghost" HorizontalAlignment="Left" Content="{i18n:T Cancel}" Command="{Binding CancelPullCommand}" />
+              </StackPanel>
+              <TextBlock FontSize="13" TextWrapping="Wrap" Text="{Binding PullStatus}" IsVisible="{Binding HasPullStatus}" />
+            </StackPanel>
+
+            <!-- 4. Lo básico -->
+            <StackPanel Spacing="12" IsVisible="{Binding IsStepTips}">
+              <TextBlock Classes="title" FontSize="20" Text="{i18n:T WelcomeTipsTitle}" />
+              <TextBlock TextWrapping="Wrap" Text="{i18n:T WelcomeTipFolder}" />
+              <TextBlock TextWrapping="Wrap" Text="{i18n:T WelcomeTipWeb}" />
+              <TextBlock TextWrapping="Wrap" Text="{i18n:T WelcomeTipProjects}" />
+              <TextBlock TextWrapping="Wrap" Text="{i18n:T WelcomeTipMemory}" />
+              <TextBlock TextWrapping="Wrap" Text="{i18n:T WelcomeTipQuick}" />
+              <TextBlock TextWrapping="Wrap" Text="{i18n:T WelcomeTipProfiles}" />
+            </StackPanel>
+          </Panel>
+        </DockPanel>
+      </Border>
+    </Border>
+
+    <!-- ═══════════════════ Confirmar restauración ═══════════════════ -->
+    <Border Background="{DynamicResource OverlayBrush}" IsVisible="{Binding IsRestoreConfirmOpen}">
+      <Border Width="440"
+              Padding="24,20"
+              Background="{DynamicResource GraniteBrush}"
+              BorderBrush="{DynamicResource SlateBrush}"
+              BorderThickness="1"
+              CornerRadius="14"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="title" FontSize="17" Text="{i18n:T RestoreTitle}" />
+          <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{i18n:T RestoreText}" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,10,0,0">
+            <Button Classes="stone" Content="{i18n:T Cancel}" Command="{Binding CancelRestoreCommand}" />
+            <Button Classes="danger" Content="{i18n:T Restore}" Command="{Binding ConfirmRestoreCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- ═══════════════════ Ajustes del proyecto ═══════════════════ -->
+    <Border Background="{DynamicResource OverlayBrush}" IsVisible="{Binding IsProjectEditorOpen}">
+      <Border Width="500"
+              Padding="24,20"
+              Background="{DynamicResource GraniteBrush}"
+              BorderBrush="{DynamicResource SlateBrush}"
+              BorderThickness="1"
+              CornerRadius="14"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="title" FontSize="17" Margin="0,0,0,4" Text="{i18n:T ProjectSettingsTitle}" />
+
+          <TextBlock Classes="muted" Text="{i18n:T ProjectNameLabel}" />
+          <TextBox Text="{Binding ProjectName}" MaxLength="60" />
+
+          <TextBlock Classes="muted" Margin="0,6,0,0" Text="{i18n:T ProjectInstructionsLabel}" />
+          <TextBox AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxHeight="220"
+                   Watermark="{i18n:T ProjectInstructionsWatermark}"
+                   Text="{Binding ProjectInstructions}" />
+
+          <TextBlock Classes="muted" Margin="0,6,0,0" Text="{i18n:T ProjectModelLabel}" />
+          <TextBox Watermark="{i18n:T ProfileModelWatermark}" Text="{Binding ProjectModel}" />
+
+          <TextBlock Classes="muted" Margin="0,6,0,0" Text="{i18n:T ProjectWorkspaceLabel}" />
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <TextBlock Grid.Column="0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Text="{Binding ProjectWorkspace}" ToolTip.Tip="{Binding ProjectWorkspace}"
+                       IsVisible="{Binding HasProjectWorkspace}" />
+            <TextBlock Grid.Column="0" VerticalAlignment="Center" Classes="muted"
+                       Text="{i18n:T ProjectWorkspaceNone}" IsVisible="{Binding !HasProjectWorkspace}" />
+            <Button Grid.Column="1" x:Name="ProjectWorkspaceButton" Classes="stone" Margin="8,0,0,0"
+                    Content="{i18n:T ProjectChooseFolder}" />
+            <Button Grid.Column="2" Classes="ghost" Margin="4,0,0,0" Content="✕"
+                    IsVisible="{Binding HasProjectWorkspace}"
+                    Command="{Binding ClearProjectWorkspaceCommand}" />
+          </Grid>
+
+          <CheckBox Margin="0,6,0,0" Content="{i18n:T ProjectWebLabel}" IsChecked="{Binding ProjectWebAccess}" />
+          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{i18n:T ProjectHelp}" />
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,10,0,0">
+            <Button Classes="stone" Content="{i18n:T Cancel}" Command="{Binding CloseProjectEditorCommand}" />
+            <Button Classes="rune" Content="{i18n:T Save}" Command="{Binding SaveProjectCommand}" />
+          </StackPanel>
         </StackPanel>
       </Border>
     </Border>

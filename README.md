@@ -20,7 +20,8 @@ Your conversations never leave your computer, unless you turn on web search in a
 ## ✨ Features
 
 - 🔌 **Multiple engines**: Ollama, LM Studio, llama.cpp, LocalAI, vLLM, KoboldCpp, Jan, text-generation-webui…
-- 🧠 **Engine and model picker**: one click shows every engine, its status and its installed models.
+- 🚀 **Guided first run**: Golem finds your engine and helps you download a first model.
+- 🧭 **Engine and model picker**: one click shows every engine, its status and its installed models.
 - 🟢 **Connection indicator**: always know whether Golem is connected.
 - 📦 **Ollama model manager**: download and remove models without touching the terminal.
 - 📎 **File attachments**: send text, code and PDF files to the model, or just drag them in.
@@ -29,18 +30,22 @@ Your conversations never leave your computer, unless you turn on web search in a
 - ⚡ **Real-time responses** (streaming) with a button to **stop** generation.
 - 📝 **Rich responses**: Markdown, tables and syntax-highlighted code blocks with a copy button.
 - ✏️ **Edit, copy and regenerate** messages, with speed stats for every answer.
+- 🔁 **Answer versions**: regenerate as often as you like and switch between answers with ‹ ›.
+- 💭 **Collapsible reasoning** for thinking models like DeepSeek-R1 or Qwen3.
 - 💬 **Conversation history** saved to disk, with search, rename, duplicate and Markdown export.
-- 📌 **Pinned conversations and folders** to keep the sidebar organized.
+- 📌 **Pinned conversations and projects**: group conversations with shared instructions, model, workspace folder and web search.
+- 🧠 **Memory**: Golem remembers what matters about you between conversations, and you can review it any time.
 - 📏 **Context control**: choose the context size, see how much is used and compact long conversations into a summary.
 - 🛠️ **Works with your files**: give a conversation a folder and the model can search, create, edit, move and delete files in it and run commands, with your approval.
 - 🌐 **Web search**: let the model search the internet with DuckDuckGo and read pages, one conversation at a time.
 - 🎨 **Themes**: Granite, Obsidian, Marble, Moss and Glacier.
 - ⬆️ **One-click updates** from Settings.
+- 💾 **Backups**: save everything to one file, restore it on another PC, and import your chats from ChatGPT or Open WebUI.
 - 🗔 **Lives in the tray**, with **Quick ask** from anywhere (`Ctrl+Alt+G`) and a notice when an answer is ready.
 - 🌍 **Bilingual**: English and Spanish interface, switchable instantly.
 - ⚙️ **Settings**: unlimited connections, system instructions, temperature and more.
 - ⌨️ **Keyboard shortcuts** for everything you do often.
-- 🪨 **Dark stone-and-rune interface**, built with Avalonia.
+- 🪨 **Stone-and-rune interface**, built with Avalonia, for Windows and Linux.
 
 ## 📥 Download
 
@@ -97,7 +102,7 @@ Golem-AI/
 │  ├─ Golem.Core/          UI-free logic: models, engines and storage
 │  │  ├─ Models/
 │  │  ├─ Providers/        IChatProvider, Ollama, OpenAI-compatible
-│  │  └─ Services/         Settings and conversations as JSON
+│  │  └─ Services/         Storage, tools (files, web, memory), backups and import
 │  └─ Golem.App/           Avalonia app (MVVM)
 │     ├─ Localization/     English and Spanish texts
 │     ├─ ViewModels/
@@ -117,7 +122,7 @@ Golem-AI/
 - Linux: `~/.config/Golem-AI/`
 - macOS: `~/Library/Application Support/Golem-AI/`
 
-Inside you will find `settings.json` and the `conversations/` folder.
+Inside you will find `settings.json`, `memory.json` and the `conversations/` folder. **Settings → General → Data** saves it all to a single file.
 
 ## ☕ Support
 

@@ -1,18 +1,59 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Golem.App.Views.GolemLogo">
-  <!-- Cabeza de golem dibujada con bloques: piedra gris y ojos de runa ámbar -->
+  <!-- Cabeza de golem tallada en piedra, con ojos y runa del color del tema -->
   <Viewbox Stretch="Uniform">
-    <Canvas Width="40" Height="40">
-      <Rectangle Canvas.Left="4" Canvas.Top="12" Width="2" Height="12" Fill="#45494F" />
-      <Rectangle Canvas.Left="34" Canvas.Top="12" Width="2" Height="12" Fill="#45494F" />
-      <Rectangle Canvas.Left="6" Canvas.Top="5" Width="28" Height="30" Fill="#5A5E66" />
-      <Rectangle Canvas.Left="6" Canvas.Top="5" Width="28" Height="7" Fill="#45494F" />
-      <Rectangle Canvas.Left="18" Canvas.Top="6" Width="4" Height="5" Fill="{DynamicResource RuneBrush}" />
-      <Rectangle Canvas.Left="10" Canvas.Top="15" Width="7" Height="4" Fill="{DynamicResource RuneBrush}" />
-      <Rectangle Canvas.Left="23" Canvas.Top="15" Width="7" Height="4" Fill="{DynamicResource RuneBrush}" />
-      <Rectangle Canvas.Left="13" Canvas.Top="26" Width="14" Height="3" Fill="#2B2E33" />
-      <Rectangle Canvas.Left="6" Canvas.Top="35" Width="28" Height="2" Fill="#2B2E33" />
+    <Canvas Width="512" Height="512">
+      <!-- Cabeza -->
+      <Polygon Points="256,72 384,112 420,246 392,398 256,448 120,398 92,246 128,112">
+        <Polygon.Fill>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#8A8F98" />
+            <GradientStop Offset="0.55" Color="#5F646D" />
+            <GradientStop Offset="1" Color="#3C4047" />
+          </LinearGradientBrush>
+        </Polygon.Fill>
+        <Polygon.Effect>
+          <DropShadowEffect OffsetX="0" OffsetY="12" BlurRadius="28" Color="#000000" Opacity="0.5" />
+        </Polygon.Effect>
+      </Polygon>
+
+      <!-- Facetas -->
+      <Polygon Points="256,72 384,112 256,150 128,112" Fill="#FFFFFF" Opacity="0.16" />
+      <Polygon Points="128,112 256,150 92,246" Fill="#FFFFFF" Opacity="0.08" />
+      <Polygon Points="384,112 420,246 256,150" Fill="#000000" Opacity="0.10" />
+      <Polygon Points="92,246 120,398 256,448 200,330" Fill="#000000" Opacity="0.12" />
+      <Polygon Points="420,246 392,398 256,448 312,330" Fill="#000000" Opacity="0.26" />
+      <Polygon Points="200,330 256,448 312,330 256,350" Fill="#000000" Opacity="0.08" />
+
+      <!-- Ceja -->
+      <Polygon Points="118,214 256,190 394,214 388,240 256,222 124,240" Fill="#2A2D32" />
+
+      <!-- Brillo de ojos y runa (desenfocado) -->
+      <Polygon Points="150,252 226,244 222,272 156,276" Fill="{DynamicResource RuneBrush}" Opacity="0.8">
+        <Polygon.Effect><BlurEffect Radius="26" /></Polygon.Effect>
+      </Polygon>
+      <Polygon Points="362,252 286,244 290,272 356,276" Fill="{DynamicResource RuneBrush}" Opacity="0.8">
+        <Polygon.Effect><BlurEffect Radius="26" /></Polygon.Effect>
+      </Polygon>
+      <Path Data="M256 104 L256 168 M232 124 L256 144 L280 124"
+            Stroke="{DynamicResource RuneBrush}" StrokeThickness="9" Opacity="0.8"
+            StrokeLineCap="Round" StrokeJoin="Round">
+        <Path.Effect><BlurEffect Radius="22" /></Path.Effect>
+      </Path>
+
+      <!-- Ojos y runa -->
+      <Polygon Points="150,252 226,244 222,272 156,276" Fill="{DynamicResource RuneBrush}" />
+      <Polygon Points="362,252 286,244 290,272 356,276" Fill="{DynamicResource RuneBrush}" />
+      <Path Data="M256 104 L256 168 M232 124 L256 144 L280 124"
+            Stroke="{DynamicResource RuneBrush}" StrokeThickness="9"
+            StrokeLineCap="Round" StrokeJoin="Round" />
+
+      <!-- Boca y grietas -->
+      <Path Data="M196 352 L232 340 L256 350 L282 338 L316 352"
+            Stroke="#24272B" StrokeThickness="10" StrokeLineCap="Round" StrokeJoin="Round" />
+      <Path Data="M372 140 L350 182 L362 200" Stroke="#2A2D32" StrokeThickness="4" StrokeLineCap="Round" />
+      <Path Data="M132 300 L160 318 L152 346" Stroke="#2A2D32" StrokeThickness="4" StrokeLineCap="Round" />
     </Canvas>
   </Viewbox>
 </UserControl>

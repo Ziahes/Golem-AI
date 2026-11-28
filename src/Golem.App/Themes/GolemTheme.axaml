@@ -153,6 +153,31 @@
     <Setter Property="Opacity" Value="1" />
   </Style>
 
+  <!-- ===== Razonamiento plegable ===== -->
+  <Style Selector="Button.thinking-toggle">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="6,3" />
+    <Setter Property="Margin" Value="-6,0,0,0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.thinking-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+  <Style Selector="Button.thinking-toggle TextBlock.reasoning">
+    <Setter Property="Foreground" Value="{DynamicResource RuneBrush}" />
+  </Style>
+  <Style Selector="Border.thinking">
+    <Setter Property="Margin" Value="4,6,0,0" />
+    <Setter Property="Padding" Value="12,4,4,4" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SlateBrush}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+  </Style>
+
   <!-- ===== Selector de temas en Ajustes ===== -->
   <Style Selector="ListBox.themes">
     <Setter Property="Background" Value="Transparent" />
@@ -185,6 +210,9 @@
     <Setter Property="Background" Value="{DynamicResource WarmStoneBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource RuneDimBrush}" />
     <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Border.tool.recommended">
+    <Setter Property="BorderBrush" Value="{DynamicResource RuneBrush}" />
   </Style>
   <Style Selector="Border.tool.failed">
     <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />

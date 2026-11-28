@@ -60,7 +60,7 @@
           <StackPanel>
             <TextBlock Classes="muted" FontStyle="Italic" Text="{i18n:T Thinking}"
                        IsVisible="{Binding QuickReply.ShowThinking, FallbackValue=False}" />
-            <md:MarkdownView Markdown="{Binding QuickReply.Content}"
+            <md:MarkdownView Markdown="{Binding QuickReply.AnswerText}"
                              IsVisible="{Binding QuickReply.ShowMarkdown, FallbackValue=False}" />
           </StackPanel>
         </ScrollViewer>

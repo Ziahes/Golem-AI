@@ -20,7 +20,8 @@ Tus conversaciones no salen de tu máquina, salvo que actives la búsqueda web e
 ## ✨ Funciones
 
 - 🔌 **Varios motores**: Ollama, LM Studio, llama.cpp, LocalAI, vLLM, KoboldCpp, Jan, text-generation-webui…
-- 🧠 **Selector de motores y modelos**: con un clic ves todos los motores, su estado y sus modelos instalados.
+- 🚀 **Primer arranque guiado**: Golem encuentra tu motor y te ayuda a descargar un primer modelo.
+- 🧭 **Selector de motores y modelos**: con un clic ves todos los motores, su estado y sus modelos instalados.
 - 🟢 **Indicador de conexión**: siempre sabes si Golem está conectado.
 - 📦 **Gestor de modelos de Ollama**: descarga y borra modelos sin tocar la terminal.
 - 📎 **Archivos adjuntos**: envía texto, código y PDF al modelo, o simplemente arrástralos.
@@ -29,18 +30,22 @@ Tus conversaciones no salen de tu máquina, salvo que actives la búsqueda web e
 - ⚡ **Respuestas en tiempo real** (streaming) con botón para **detener** la generación.
 - 📝 **Respuestas enriquecidas**: Markdown, tablas y bloques de código resaltados con botón de copiar.
 - ✏️ **Editar, copiar y regenerar** mensajes, con estadísticas de velocidad en cada respuesta.
+- 🔁 **Versiones de respuestas**: regenera cuantas veces quieras y pasa de una respuesta a otra con ‹ ›.
+- 💭 **Razonamiento plegable** para modelos que piensan, como DeepSeek-R1 o Qwen3.
 - 💬 **Historial de conversaciones** guardado en disco, con buscador, renombrar, duplicar y exportar a Markdown.
-- 📌 **Conversaciones fijadas y carpetas** para tener la barra lateral ordenada.
+- 📌 **Conversaciones fijadas y proyectos**: agrupa conversaciones con instrucciones, modelo, carpeta de trabajo y búsqueda web compartidos.
+- 🧠 **Memoria**: Golem recuerda lo importante sobre ti entre conversaciones, y lo puedes revisar cuando quieras.
 - 📏 **Control del contexto**: elige el tamaño del contexto, mira cuánto está en uso y compacta las conversaciones largas en un resumen.
 - 🛠️ **Trabaja con tus archivos**: asigna una carpeta a una conversación y el modelo podrá buscar, crear, editar, mover y borrar archivos en ella y ejecutar comandos, con tu permiso.
 - 🌐 **Búsqueda web**: deja que el modelo busque en internet con DuckDuckGo y lea páginas, conversación a conversación.
 - 🎨 **Temas**: Granito, Obsidiana, Mármol, Musgo y Glaciar.
 - ⬆️ **Actualización en un clic** desde Ajustes.
+- 💾 **Copias de seguridad**: guarda todo en un archivo, restáuralo en otro PC e importa tus chats de ChatGPT u Open WebUI.
 - 🗔 **Vive en la bandeja**, con **Pregunta rápida** desde cualquier sitio (`Ctrl+Alt+G`) y un aviso cuando una respuesta está lista.
 - 🌍 **Bilingüe**: interfaz en español e inglés, con cambio de idioma al instante.
 - ⚙️ **Ajustes**: conexiones ilimitadas, instrucciones del sistema, temperatura y más.
 - ⌨️ **Atajos de teclado** para todo lo que haces a menudo.
-- 🪨 **Interfaz oscura** de piedra y runas, hecha con Avalonia.
+- 🪨 **Interfaz de piedra y runas**, hecha con Avalonia, para Windows y Linux.
 
 ## 📥 Descarga
 
@@ -97,7 +102,7 @@ Golem-AI/
 │  ├─ Golem.Core/          Lógica sin interfaz: modelos, motores y guardado
 │  │  ├─ Models/
 │  │  ├─ Providers/        IChatProvider, Ollama, compatible con OpenAI
-│  │  └─ Services/         Ajustes y conversaciones en JSON
+│  │  └─ Services/         Datos, herramientas (archivos, web, memoria), copias e importación
 │  └─ Golem.App/           Aplicación Avalonia (MVVM)
 │     ├─ Localization/     Textos en español e inglés
 │     ├─ ViewModels/
@@ -117,7 +122,7 @@ Golem-AI/
 - Linux: `~/.config/Golem-AI/`
 - macOS: `~/Library/Application Support/Golem-AI/`
 
-Dentro encontrarás `settings.json` y la carpeta `conversations/`.
+Dentro encontrarás `settings.json`, `memory.json` y la carpeta `conversations/`. Con **Ajustes → General → Datos** puedes guardarlo todo en un solo archivo.
 
 ## ☕ Apoyar el proyecto
 

@@ -41,6 +41,27 @@ public partial class MainWindow : Window
         _profileButton.Click += OnProfileButtonClick;
         this.FindControl<Button>("AttachButton")!.Click += OnAttachButtonClick;
         this.FindControl<Button>("WorkspaceButton")!.Click += OnWorkspaceButtonClick;
+        this.FindControl<Button>("ProjectWorkspaceButton")!.Click += OnProjectWorkspaceButtonClick;
+        this.FindControl<Button>("BackupButton")!.Click += OnBackupClick;
+        this.FindControl<Button>("RestoreButton")!.Click += OnRestoreClick;
+        this.FindControl<Button>("ImportButton")!.Click += OnImportClick;
+        this.FindControl<Button>("DataFolderButton")!.Click += async (_, _) =>
+        {
+            try
+            {
+                await Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(MainWindowViewModel.DataDirectory));
+            }
+            catch (Exception ex)
+            {
+                _viewModel?.ReportError(ex.Message);
+            }
+        };
+        this.FindControl<TextBox>("NewMemoryBox")!.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter || _viewModel is null) return;
+            if (_viewModel.AddMemoryCommand.CanExecute(null)) _viewModel.AddMemoryCommand.Execute(null);
+            e.Handled = true;
+        };
         _searchBox = this.FindControl<TextBox>("SearchBox")!;
         _dropOverlay = this.FindControl<Border>("DropOverlay")!;
         _newFolderBox = this.FindControl<TextBox>("NewFolderBox")!;
@@ -167,7 +188,9 @@ public partial class MainWindow : Window
                 break;
 
             case Key.Escape when !ctrl:
-                if (vm.IsFolderPickerOpen) vm.CloseFolderPickerCommand.Execute(null);
+                if (vm.IsRestoreConfirmOpen) vm.CancelRestoreCommand.Execute(null);
+                else if (vm.IsProjectEditorOpen) vm.CloseProjectEditorCommand.Execute(null);
+                else if (vm.IsFolderPickerOpen) vm.CloseFolderPickerCommand.Execute(null);
                 else if (vm.IsDeleteConfirmOpen) vm.CancelDeleteCommand.Execute(null);
                 else if (vm.IsSettingsOpen) vm.CancelSettingsCommand.Execute(null);
                 else if (vm.IsBusy) vm.StopCommand.Execute(null);
@@ -231,6 +254,88 @@ public partial class MainWindow : Window
 
             if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path)
                 _viewModel.SetWorkspace(path);
+        }
+        catch (Exception ex)
+        {
+            _viewModel.ReportError(ex.Message);
+        }
+    }
+
+    // ───────────────────────── Copias e importación ─────────────────────────
+
+    private async void OnBackupClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel is null) return;
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = Loc.T("BackupCreate"),
+                SuggestedFileName = MainWindowViewModel.SuggestedBackupName,
+                DefaultExtension = "zip",
+                FileTypeChoices = [new FilePickerFileType(Loc.T("BackupFilter")) { Patterns = ["*.zip"] }]
+            });
+            if (file?.TryGetLocalPath() is { } path) await _viewModel.CreateBackupAsync(path);
+        }
+        catch (Exception ex)
+        {
+            _viewModel.ReportError(ex.Message);
+        }
+    }
+
+    private async void OnRestoreClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel is null) return;
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = Loc.T("BackupRestore"),
+                AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType(Loc.T("BackupFilter")) { Patterns = ["*.zip"] }]
+            });
+            if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) _viewModel.RequestRestore(path);
+        }
+        catch (Exception ex)
+        {
+            _viewModel.ReportError(ex.Message);
+        }
+    }
+
+    private async void OnImportClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel is null) return;
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = Loc.T("ImportChats"),
+                AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType(Loc.T("ImportFilter")) { Patterns = ["*.zip", "*.json"] }]
+            });
+            if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) await _viewModel.ImportChatsAsync(path);
+        }
+        catch (Exception ex)
+        {
+            _viewModel.ReportError(ex.Message);
+        }
+    }
+
+    /// <summary>Elige la carpeta de trabajo de un proyecto.</summary>
+    private async void OnProjectWorkspaceButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel is null) return;
+
+        try
+        {
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = Loc.T("ChooseWorkspaceTitle"),
+                AllowMultiple = false
+            });
+
+            if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path)
+                _viewModel.SetProjectWorkspace(path);
         }
         catch (Exception ex)
         {

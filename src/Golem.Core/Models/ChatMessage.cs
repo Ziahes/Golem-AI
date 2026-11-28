@@ -40,6 +40,14 @@ public sealed class ChatMessage
     /// <summary>Mensajes de herramienta: la operación falló o se rechazó.</summary>
     public bool ToolFailed { get; set; }
 
+    /// <summary>Segundos que el modelo pasó razonando antes de responder.</summary>
+    public double? ThinkingSeconds { get; set; }
+
+    /// <summary>Respuestas alternativas al regenerar (la actual es la de <see cref="VersionIndex"/>).</summary>
+    public List<MessageVersion>? Versions { get; set; }
+
+    public int VersionIndex { get; set; }
+
     public ChatMessage()
     {
     }

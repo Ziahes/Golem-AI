@@ -17,6 +17,7 @@ public partial class MessageViewModel : ViewModelBase
         _content = content;
         CreatedAt = createdAt ?? DateTime.Now;
         Attachments = attachments ?? [];
+        UpdateReasoning();
     }
 
     public MessageViewModel(ChatMessage model)
@@ -31,6 +32,13 @@ public partial class MessageViewModel : ViewModelBase
         ToolName = model.ToolName;
         _toolDisplay = model.ToolDisplay ?? string.Empty;
         _isToolError = model.ToolFailed;
+        _thinkingSeconds = model.ThinkingSeconds;
+        if (model.Versions is { Count: > 1 } versions)
+        {
+            _versions = versions.ToList();
+            _versionIndex = Math.Clamp(model.VersionIndex, 0, versions.Count - 1);
+        }
+        UpdateReasoning();
     }
 
     public ChatRole Role { get; }
@@ -125,11 +133,164 @@ public partial class MessageViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(ShowActions))]
     private string _content;
 
+    partial void OnContentChanged(string value) => UpdateReasoning();
+
+    // ───────────── Razonamiento (<think>…</think>) ─────────────
+
+    /// <summary>Lo que el modelo "pensó" antes de responder.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasThinking))]
+    private string _thinkingText = string.Empty;
+
+    /// <summary>La respuesta sin el razonamiento: es lo que se muestra, se copia y se reenvía a la IA.</summary>
+    [ObservableProperty]
+    private string _answerText = string.Empty;
+
+    /// <summary>El modelo sigue razonando (aún no ha cerrado &lt;/think&gt;).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ThinkingLabel))]
+    [NotifyPropertyChangedFor(nameof(ShowThinking))]
+    private bool _isReasoning;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ThinkingChevron))]
+    private bool _isThinkingExpanded;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ThinkingLabel))]
+    private double? _thinkingSeconds;
+
+    public bool HasThinking => !string.IsNullOrWhiteSpace(ThinkingText) || IsReasoning;
+    public string ThinkingChevron => IsThinkingExpanded ? "▾" : "▸";
+
+    public string ThinkingLabel => IsReasoning
+        ? Loc.T("Reasoning")
+        : ThinkingSeconds is { } seconds ? Loc.T("ReasonedFor", Math.Max(1, Math.Round(seconds))) : Loc.T("ReasoningDone");
+
+    [RelayCommand]
+    private void ToggleThinking() => IsThinkingExpanded = !IsThinkingExpanded;
+
+    /// <summary>Separa el razonamiento de la respuesta.</summary>
+    public static (string Thinking, string Answer, bool Open) SplitReasoning(string content)
+    {
+        const string open = "<think>", close = "</think>";
+        var trimmed = content.TrimStart();
+
+        if (trimmed.StartsWith(open, StringComparison.OrdinalIgnoreCase))
+        {
+            var end = trimmed.IndexOf(close, StringComparison.OrdinalIgnoreCase);
+            return end < 0
+                ? (trimmed[open.Length..].Trim(), string.Empty, true)
+                : (trimmed[open.Length..end].Trim(), trimmed[(end + close.Length)..].TrimStart(), false);
+        }
+
+        // Algunas plantillas (Qwen3, DeepSeek) ponen el <think> en la petición: solo llega el cierre.
+        var onlyClose = content.IndexOf(close, StringComparison.OrdinalIgnoreCase);
+        if (onlyClose >= 0)
+            return (content[..onlyClose].Trim(), content[(onlyClose + close.Length)..].TrimStart(), false);
+
+        return (string.Empty, content, false);
+    }
+
+    private void UpdateReasoning()
+    {
+        if (!IsAssistant)
+        {
+            AnswerText = Content;
+            return;
+        }
+
+        var (thinking, answer, open) = SplitReasoning(Content);
+        var wasReasoning = IsReasoning;
+        ThinkingText = thinking;
+        AnswerText = answer;
+        IsReasoning = open;
+
+        // Al cerrar el razonamiento se apunta cuánto ha tardado.
+        if (wasReasoning && !open && IsStreaming)
+            ThinkingSeconds = (DateTime.Now - CreatedAt).TotalSeconds;
+    }
+
+    // ───────────── Versiones (al regenerar) ─────────────
+
+    private List<MessageVersion>? _versions;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VersionLabel))]
+    [NotifyPropertyChangedFor(nameof(HasVersions))]
+    private int _versionIndex;
+
+    public bool HasVersions => _versions is { Count: > 1 };
+    public string VersionLabel => HasVersions ? $"{VersionIndex + 1}/{_versions!.Count}" : string.Empty;
+
+    /// <summary>Se avisa al cambiar de versión (para guardar la conversación).</summary>
+    public event Action<MessageViewModel>? VersionChanged;
+
+    /// <summary>La respuesta actual como versión.</summary>
+    private MessageVersion Snapshot() => new()
+    {
+        Content = Content,
+        CreatedAt = CreatedAt,
+        TokensPerSecond = TokensPerSecond,
+        DurationSeconds = DurationSeconds,
+        ContextTokens = ContextTokens,
+        ThinkingSeconds = ThinkingSeconds
+    };
+
+    /// <summary>Todas las versiones, con la actual al día.</summary>
+    public List<MessageVersion> AllVersions()
+    {
+        if (_versions is not { Count: > 0 }) return [Snapshot()];
+        var list = _versions.ToList();
+        list[VersionIndex] = Snapshot();
+        return list;
+    }
+
+    /// <summary>Añade las respuestas anteriores delante de esta (al terminar de regenerar).</summary>
+    public void AttachPreviousVersions(List<MessageVersion> previous)
+    {
+        _versions = previous.Append(Snapshot()).ToList();
+        VersionIndex = _versions.Count - 1;
+        OnPropertyChanged(nameof(HasVersions));
+        OnPropertyChanged(nameof(VersionLabel));
+        PreviousVersionCommand.NotifyCanExecuteChanged();
+        NextVersionCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanGoPrevious() => HasVersions && VersionIndex > 0 && !IsStreaming;
+    private bool CanGoNext() => HasVersions && VersionIndex < _versions!.Count - 1 && !IsStreaming;
+
+    [RelayCommand(CanExecute = nameof(CanGoPrevious))]
+    private void PreviousVersion() => ShowVersion(VersionIndex - 1);
+
+    [RelayCommand(CanExecute = nameof(CanGoNext))]
+    private void NextVersion() => ShowVersion(VersionIndex + 1);
+
+    private void ShowVersion(int index)
+    {
+        if (_versions is null || index < 0 || index >= _versions.Count) return;
+
+        _versions[VersionIndex] = Snapshot();
+        var version = _versions[index];
+        VersionIndex = index;
+        TokensPerSecond = version.TokensPerSecond;
+        DurationSeconds = version.DurationSeconds;
+        ContextTokens = version.ContextTokens;
+        ThinkingSeconds = version.ThinkingSeconds;
+        Content = version.Content;
+
+        PreviousVersionCommand.NotifyCanExecuteChanged();
+        NextVersionCommand.NotifyCanExecuteChanged();
+        VersionChanged?.Invoke(this);
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowThinking))]
     [NotifyPropertyChangedFor(nameof(ShowMarkdown))]
     [NotifyPropertyChangedFor(nameof(ShowActions))]
     [NotifyPropertyChangedFor(nameof(ShowBubble))]
+    [NotifyCanExecuteChangedFor(nameof(PreviousVersionCommand))]
+    [NotifyCanExecuteChangedFor(nameof(NextVersionCommand))]
     private bool _isStreaming;
 
     [ObservableProperty]
@@ -203,12 +364,12 @@ public partial class MessageViewModel : ViewModelBase
     public bool ShowUserActions => IsUser && !IsEditing;
 
     /// <summary>Se muestra "pensando…" mientras el modelo aún no ha enviado nada.</summary>
-    public bool ShowThinking => IsStreaming && string.IsNullOrEmpty(Content);
+    public bool ShowThinking => IsStreaming && string.IsNullOrEmpty(Content) && !IsReasoning;
 
     [RelayCommand]
     private async Task CopyAsync()
     {
-        await ClipboardHelper.CopyAsync(Content);
+        await ClipboardHelper.CopyAsync(IsAssistant ? AnswerText : Content);
         JustCopied = true;
         await Task.Delay(1500);
         JustCopied = false;
@@ -226,6 +387,9 @@ public partial class MessageViewModel : ViewModelBase
         ToolCallId = ToolCallId,
         ToolName = ToolName,
         ToolDisplay = IsTool ? ToolDisplay : null,
-        ToolFailed = IsToolError
+        ToolFailed = IsToolError,
+        ThinkingSeconds = ThinkingSeconds,
+        Versions = HasVersions ? AllVersions() : null,
+        VersionIndex = HasVersions ? VersionIndex : 0
     };
 }

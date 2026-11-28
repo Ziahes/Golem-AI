@@ -9,6 +9,40 @@ Todos los cambios relevantes de Golem se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.0.0] - 2026-11-28
+
+Primera versión estable de Golem.
+
+### Añadido
+
+- **Pantalla de bienvenida** la primera vez: elegir idioma, detectar los motores instalados (con
+  enlace para descargar Ollama si no hay ninguno), descargar un primer modelo con barra de progreso
+  y conocer lo básico. Se puede volver a abrir desde Ajustes → General.
+- **Proyectos**: las carpetas de la barra lateral pasan a ser proyectos con sus propias
+  instrucciones, modelo preferido, carpeta de trabajo y búsqueda web, que heredan todas sus
+  conversaciones. Clic derecho en la cabecera de un proyecto para empezar una conversación en él o
+  abrir sus ajustes.
+- **Memoria**: Golem puede recordar datos tuyos entre conversaciones. El modelo los guarda y los
+  olvida con herramientas (se ve en el chat con 🧠), y tú puedes revisarlos, editarlos, añadirlos y
+  borrarlos en la nueva pestaña Ajustes → Memoria, o desactivarla.
+- **Razonamiento plegable** para modelos que piensan (DeepSeek-R1, Qwen3, QwQ…), tanto si escriben
+  etiquetas `<think>` como si el motor envía el razonamiento aparte, con el tiempo que han pensado.
+- **Versiones de respuestas**: al regenerar se conservan las respuestas anteriores, y ‹ 2/3 › permite
+  pasar de una a otra.
+- **Copias de seguridad**: guarda conversaciones, ajustes, perfiles, proyectos y memoria en un solo
+  archivo y restáuralos más tarde (antes se hace una copia de lo que hay).
+- **Importar** conversaciones de ChatGPT (el .zip de la exportación) y de Open WebUI (.json).
+- **Icono nuevo**: una cabeza de golem tallada en piedra cuyos ojos y runa toman el color del tema.
+
+### Cambiado
+
+- El razonamiento ya no se copia ni se reenvía al modelo, así que ocupa menos contexto.
+- Las carpetas de la barra lateral pasan a llamarse proyectos.
+
+### Corregido
+
+- Los enlaces no se abrían mientras Golem estaba oculto en la bandeja.
+
 ## [0.9.0] - 2026-11-28
 
 ### Añadido
@@ -210,6 +244,7 @@ independiente del motor y centrado en la privacidad.
 - Se fuerza `Tmds.DBus.Protocol` 0.21.3 para corregir la vulnerabilidad
   [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) heredada de Avalonia.
 
+[1.0.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v1.0.0
 [0.9.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.9.0
 [0.8.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.7.0

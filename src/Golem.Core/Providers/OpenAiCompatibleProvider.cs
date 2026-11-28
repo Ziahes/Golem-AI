@@ -74,6 +74,7 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
 
         // Las herramientas llegan troceadas: se van juntando por su índice.
         var pendingCalls = new SortedDictionary<int, (string? Id, string? Name, StringBuilder Arguments)>();
+        var thinking = false;
 
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         using var reader = new StreamReader(stream, Encoding.UTF8);
@@ -87,9 +88,20 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
             if (data.Length == 0) continue;
             if (data == "[DONE]") break;
 
-            var chunk = ParseEvent(data, stats, pendingCalls);
-            if (!string.IsNullOrEmpty(chunk)) yield return chunk;
+            var (chunk, thought) = ParseEvent(data, stats, pendingCalls);
+            // Razonamiento aparte (reasoning_content / reasoning): se envuelve en <think>…</think>.
+            if (!string.IsNullOrEmpty(thought))
+            {
+                yield return thinking ? thought : "<think>" + thought;
+                thinking = true;
+            }
+            if (!string.IsNullOrEmpty(chunk))
+            {
+                yield return thinking ? "</think>\n\n" + chunk : chunk;
+                thinking = false;
+            }
         }
+        if (thinking) yield return "</think>\n\n";
 
         if (stats is not null)
         {
@@ -177,7 +189,7 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
         return request;
     }
 
-    private static string? ParseEvent(string json, GenerationStats? stats,
+    private static (string? Content, string? Thinking) ParseEvent(string json, GenerationStats? stats,
         SortedDictionary<int, (string? Id, string? Name, StringBuilder Arguments)> pendingCalls)
     {
         using var doc = JsonDocument.Parse(json);
@@ -200,9 +212,9 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
         if (!root.TryGetProperty("choices", out var choices)
             || choices.ValueKind != JsonValueKind.Array
             || choices.GetArrayLength() == 0)
-            return null;
+            return (null, null);
 
-        if (!choices[0].TryGetProperty("delta", out var delta)) return null;
+        if (!choices[0].TryGetProperty("delta", out var delta)) return (null, null);
 
         if (delta.TryGetProperty("tool_calls", out var calls) && calls.ValueKind == JsonValueKind.Array)
         {
@@ -222,6 +234,7 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
             }
         }
 
-        return delta.GetStringOrNull("content");
+        return (delta.GetStringOrNull("content"),
+            delta.GetStringOrNull("reasoning_content") ?? delta.GetStringOrNull("reasoning"));
     }
 }

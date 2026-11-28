@@ -52,6 +52,14 @@ public partial class App : Application
             _viewModel.ReplyCompleted += OnReplyCompleted;
             _viewModel.SettingsSaved += (_, _) => ApplySystemSettings();
             _viewModel.UpdateReadyToInstall += OnUpdateReady;
+            _viewModel.RestartRequested += (_, _) =>
+            {
+                // Se abre una instancia nueva (que espera a que esta se cierre) y se sale.
+                if (Environment.ProcessPath is { } exe)
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                        exe, AppUpdater.WaitPidArgument + Environment.ProcessId) { UseShellExecute = false });
+                ExitApplication();
+            };
 
             ApplySystemSettings();
         }
@@ -186,7 +194,7 @@ public partial class App : Application
         if (_quickAskWindow is { IsVisible: true }) return;
 
         var title = conversation.HasDefaultTitle ? Loc.T("UntitledConversation") : conversation.Title;
-        var preview = reply.Content.ReplaceLineEndings(" ").Trim();
+        var preview = reply.AnswerText.ReplaceLineEndings(" ").Trim();
         if (preview.Length > 140) preview = preview[..140] + "…";
 
         var notification = new NotificationWindow(title, preview);

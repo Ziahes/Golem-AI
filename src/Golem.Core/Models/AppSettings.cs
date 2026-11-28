@@ -45,6 +45,15 @@ public sealed class AppSettings
     /// <summary>Tema de colores: granite, obsidian, marble, moss o glacier.</summary>
     public string Theme { get; set; } = "granite";
 
+    /// <summary>Ajustes de cada proyecto (los grupos de la barra lateral), por nombre.</summary>
+    public List<ProjectSettings> Projects { get; set; } = new();
+
+    /// <summary>La IA puede recordar datos del usuario entre conversaciones.</summary>
+    public bool MemoryEnabled { get; set; } = true;
+
+    /// <summary>Ya se ha mostrado (o saltado) la pantalla de bienvenida.</summary>
+    public bool OnboardingDone { get; set; }
+
     public static AppSettings CreateDefault()
     {
         var settings = new AppSettings();

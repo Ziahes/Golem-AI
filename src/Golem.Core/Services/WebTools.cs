@@ -428,18 +428,24 @@ public sealed partial class WebTools
 /// </summary>
 public sealed class AgentToolbox
 {
-    public AgentToolbox(WorkspaceTools? workspace, WebTools? web)
+    public AgentToolbox(WorkspaceTools? workspace, WebTools? web, MemoryTools? memory = null)
     {
         Workspace = workspace;
         Web = web;
+        Memory = memory;
     }
 
     public WorkspaceTools? Workspace { get; }
     public WebTools? Web { get; }
+    public MemoryTools? Memory { get; }
+
+    /// <summary>Tiene herramientas que el usuario ha activado a propósito (carpeta o internet).</summary>
+    public bool HasUserTools => Workspace is not null || Web is not null;
 
     public IReadOnlyList<ToolDefinition> Definitions =>
         (Workspace is null ? Array.Empty<ToolDefinition>() : WorkspaceTools.Definitions)
         .Concat(Web is null ? Array.Empty<ToolDefinition>() : WebTools.Definitions)
+        .Concat(Memory is null ? Array.Empty<ToolDefinition>() : MemoryTools.Definitions)
         .ToList();
 
     public string SystemInstructions => string.Join("\n\n",
@@ -447,6 +453,7 @@ public sealed class AgentToolbox
         {
             Workspace?.SystemInstructions,
             Web is null ? null : WebTools.SystemInstructions,
+            Memory?.SystemInstructions,
             // Las instrucciones van en inglés: hay que recordar al modelo que responda en el idioma del usuario.
             "Tool results may be in English, but always reply in the same language the user writes in."
         }.OfType<string>());
@@ -454,6 +461,7 @@ public sealed class AgentToolbox
     public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct) => call.Name switch
     {
         WebTools.WebSearch or WebTools.FetchUrl or WebTools.GetWeather when Web is not null => Web.ExecuteAsync(call, ct),
+        MemoryTools.Remember or MemoryTools.Forget when Memory is not null => Task.FromResult(Memory.Execute(call)),
         _ when Workspace is not null => Workspace.ExecuteAsync(call, ct),
         _ => Task.FromResult(new ToolResult(false, $"Unknown tool: {call.Name}"))
     };

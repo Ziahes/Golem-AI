@@ -23,10 +23,18 @@ public partial class ConversationViewModel : ViewModelBase
         _webAccess = model.WebAccess;
 
         foreach (var message in model.Messages)
-            Messages.Add(new MessageViewModel(message));
-
-        Messages.CollectionChanged += (_, _) =>
         {
+            var item = new MessageViewModel(message);
+            item.VersionChanged += m => MessageVersionChanged?.Invoke(this);
+            Messages.Add(item);
+        }
+
+        Messages.CollectionChanged += (_, e) =>
+        {
+            if (e.NewItems is not null)
+                foreach (MessageViewModel item in e.NewItems)
+                    item.VersionChanged += m => MessageVersionChanged?.Invoke(this);
+
             OnPropertyChanged(nameof(HasMessages));
             UpdateLastAssistant();
         };
@@ -77,12 +85,14 @@ public partial class ConversationViewModel : ViewModelBase
     /// <summary>Fijada arriba de la lista.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(GroupKey))]
+    [NotifyPropertyChangedFor(nameof(IsProjectGroup))]
     private bool _isPinned;
 
     /// <summary>Carpeta de la conversación (null = sin carpeta).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFolder))]
     [NotifyPropertyChangedFor(nameof(GroupKey))]
+    [NotifyPropertyChangedFor(nameof(IsProjectGroup))]
     private string? _folder;
 
     public bool HasFolder => !string.IsNullOrEmpty(Folder);
@@ -167,7 +177,22 @@ public partial class ConversationViewModel : ViewModelBase
     public event Action<ConversationViewModel>? ExportRequested;
     public event Action<ConversationViewModel>? DeleteRequested;
     public event Action<ConversationViewModel>? PinToggled;
+
+    /// <summary>Se ha cambiado de versión en una respuesta (hay que guardar).</summary>
+    public event Action<ConversationViewModel>? MessageVersionChanged;
     public event Action<ConversationViewModel>? MoveToFolderRequested;
+
+    public event Action<ConversationViewModel>? NewInProjectRequested;
+    public event Action<ConversationViewModel>? EditProjectRequested;
+
+    /// <summary>La cabecera de este grupo es un proyecto (y no Fijadas o Recientes).</summary>
+    public bool IsProjectGroup => GroupKey.StartsWith("folder:", StringComparison.Ordinal);
+
+    [RelayCommand]
+    private void NewInProject() => NewInProjectRequested?.Invoke(this);
+
+    [RelayCommand]
+    private void EditProject() => EditProjectRequested?.Invoke(this);
 
     [RelayCommand]
     private void TogglePin() => PinToggled?.Invoke(this);

@@ -74,14 +74,27 @@ public sealed class OllamaProvider : IChatProvider
         using var reader = new StreamReader(stream, Encoding.UTF8);
 
         // Ollama envía una línea JSON por cada trozo (NDJSON).
+        // El razonamiento puede llegar aparte ("thinking"): se envuelve en <think>…</think>
+        // para que la interfaz lo trate igual que cuando el modelo lo escribe en el texto.
+        var thinking = false;
         while (await reader.ReadLineAsync(ct) is { } line)
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
 
-            var (chunk, done) = ParseLine(line, stats);
-            if (!string.IsNullOrEmpty(chunk)) yield return chunk;
-            if (done) yield break;
+            var (chunk, thought, done) = ParseLine(line, stats);
+            if (!string.IsNullOrEmpty(thought))
+            {
+                yield return thinking ? thought : "<think>" + thought;
+                thinking = true;
+            }
+            if (!string.IsNullOrEmpty(chunk))
+            {
+                yield return thinking ? "</think>\n\n" + chunk : chunk;
+                thinking = false;
+            }
+            if (done) break;
         }
+        if (thinking) yield return "</think>\n\n";
     }
 
     private async Task<HttpResponseMessage> SendAsync(Dictionary<string, object?> payload, CancellationToken ct)
@@ -138,7 +151,7 @@ public sealed class OllamaProvider : IChatProvider
         return result;
     }
 
-    private static (string? Chunk, bool Done) ParseLine(string line, GenerationStats? stats)
+    private static (string? Chunk, string? Thinking, bool Done) ParseLine(string line, GenerationStats? stats)
     {
         using var doc = JsonDocument.Parse(line);
         var root = doc.RootElement;
@@ -146,10 +159,11 @@ public sealed class OllamaProvider : IChatProvider
         var error = HttpHelpers.ExtractError(root);
         if (error is not null) throw new InvalidOperationException(error);
 
-        string? chunk = null;
+        string? chunk = null, thinking = null;
         if (root.TryGetProperty("message", out var message))
         {
             chunk = message.GetStringOrNull("content");
+            thinking = message.GetStringOrNull("thinking");
 
             // Herramientas que pide el modelo (los argumentos llegan como objeto JSON).
             if (stats is not null
@@ -188,6 +202,6 @@ public sealed class OllamaProvider : IChatProvider
                 stats.GenerationTime = TimeSpan.FromTicks(nanoseconds / 100);
         }
 
-        return (chunk, done);
+        return (chunk, thinking, done);
     }
 }

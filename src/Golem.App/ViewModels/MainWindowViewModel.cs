@@ -19,6 +19,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private readonly SettingsService _settingsService;
     private readonly ConversationStore _store;
+    private readonly MemoryStore _memory = new();
     private readonly AppSettings _settings;
     private CancellationTokenSource? _generationCts;
     private string? _pendingModel;
@@ -67,6 +68,20 @@ public partial class MainWindowViewModel : ViewModelBase
 
         RefreshGroups();
         SelectedConversation = Conversations.FirstOrDefault(c => c.ShowRow) ?? Conversations[0];
+
+        // Bienvenida la primera vez. Quien ya tenía conversaciones (versiones anteriores) no la ve.
+        if (!_settings.OnboardingDone)
+        {
+            if (Conversations.Any(c => c.HasMessages))
+            {
+                _settings.OnboardingDone = true;
+                TryRun(() => _settingsService.Save(_settings));
+            }
+            else
+            {
+                OpenWelcome();
+            }
+        }
         SelectedConnection = Connections.FirstOrDefault(c => c.Id == _settings.ActiveConnectionId)
                              ?? Connections.FirstOrDefault();
     }
@@ -82,6 +97,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         CompactError = null;
         UpdateContextUsage();
+        UpdateProjectInfo();
         // Si la conversación usaba un modelo que sigue disponible, se recupera.
         if (value?.Model is { } model && Models.Contains(model))
             SelectedModel = model;
@@ -91,7 +107,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private void NewConversation() => StartConversation(ActiveProfile);
 
     /// <summary>Empieza una conversación con un perfil (o reutiliza la vacía que ya hubiera).</summary>
-    private void StartConversation(Profile? profile)
+    private void StartConversation(Profile? profile, string? project = null)
     {
         // No se acumulan conversaciones vacías.
         var conversation = Conversations.FirstOrDefault(c => !c.HasMessages);
@@ -99,8 +115,9 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             conversation = Track(ConversationViewModel.CreateNew());
             Conversations.Insert(0, conversation);
-            RefreshGroups();
         }
+        conversation.Folder = project;
+        RefreshGroups();
         ExpandGroup(conversation.GroupKey);
 
         if (profile is not null)
@@ -112,9 +129,123 @@ public partial class MainWindowViewModel : ViewModelBase
         ApplyProfileInfo(conversation);
         SelectedConversation = conversation;
 
-        // Si el perfil tiene un modelo preferido y está disponible, se selecciona.
-        if (profile?.PreferredModel is { } preferred && Models.Contains(preferred))
+        // Modelo preferido: el del proyecto manda sobre el del perfil (si está disponible).
+        var preferred = ProjectFor(conversation)?.PreferredModel ?? profile?.PreferredModel;
+        if (preferred is not null && Models.Contains(preferred))
             SelectedModel = preferred;
+    }
+
+    // ───── Proyectos ─────
+
+    /// <summary>Ajustes del proyecto de una conversación (si está en uno).</summary>
+    private ProjectSettings? ProjectFor(ConversationViewModel conversation) =>
+        conversation.Folder is { } name ? FindProject(name) : null;
+
+    private ProjectSettings? FindProject(string name) =>
+        _settings.Projects.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.CurrentCultureIgnoreCase));
+
+    private void StartConversationInProject(string project) => StartConversation(ActiveProfile, project);
+
+    [ObservableProperty]
+    private bool _isProjectEditorOpen;
+
+    private string _projectOriginalName = string.Empty;
+
+    [ObservableProperty]
+    private string _projectName = string.Empty;
+
+    [ObservableProperty]
+    private string _projectInstructions = string.Empty;
+
+    [ObservableProperty]
+    private string _projectModel = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProjectWorkspace))]
+    private string? _projectWorkspace;
+
+    public bool HasProjectWorkspace => !string.IsNullOrEmpty(ProjectWorkspace);
+
+    [ObservableProperty]
+    private bool _projectWebAccess;
+
+    private void OpenProjectEditor(string name)
+    {
+        var project = FindProject(name);
+        _projectOriginalName = name;
+        ProjectName = name;
+        ProjectInstructions = project?.Instructions ?? string.Empty;
+        ProjectModel = project?.PreferredModel ?? string.Empty;
+        ProjectWorkspace = project?.WorkspaceFolder;
+        ProjectWebAccess = project?.WebAccess ?? false;
+        IsProjectEditorOpen = true;
+    }
+
+    /// <summary>La vista elige la carpeta de trabajo del proyecto con el selector del sistema.</summary>
+    public void SetProjectWorkspace(string path) => ProjectWorkspace = path;
+
+    [RelayCommand]
+    private void ClearProjectWorkspace() => ProjectWorkspace = null;
+
+    [RelayCommand]
+    private void CloseProjectEditor() => IsProjectEditorOpen = false;
+
+    [RelayCommand]
+    private void SaveProject()
+    {
+        var name = ProjectName.ReplaceLineEndings(" ").Trim();
+        if (name.Length == 0) name = _projectOriginalName;
+
+        // Renombrar: se cambia en todas sus conversaciones y en el estado plegado.
+        if (!string.Equals(name, _projectOriginalName, StringComparison.CurrentCulture))
+        {
+            foreach (var conversation in Conversations.Where(c =>
+                         string.Equals(c.Folder, _projectOriginalName, StringComparison.CurrentCultureIgnoreCase)))
+            {
+                conversation.Folder = name;
+                SaveIfStarted(conversation);
+            }
+            if (_settings.CollapsedGroups.Remove("folder:" + _projectOriginalName))
+                _settings.CollapsedGroups.Add("folder:" + name);
+        }
+
+        _settings.Projects.RemoveAll(p =>
+            string.Equals(p.Name, _projectOriginalName, StringComparison.CurrentCultureIgnoreCase)
+            || string.Equals(p.Name, name, StringComparison.CurrentCultureIgnoreCase));
+        _settings.Projects.Add(new ProjectSettings
+        {
+            Name = name,
+            Instructions = ProjectInstructions.Trim(),
+            PreferredModel = string.IsNullOrWhiteSpace(ProjectModel) ? null : ProjectModel.Trim(),
+            WorkspaceFolder = ProjectWorkspace,
+            WebAccess = ProjectWebAccess
+        });
+        TryRun(() => _settingsService.Save(_settings));
+
+        IsProjectEditorOpen = false;
+        RefreshGroups();
+        UpdateProjectInfo();
+    }
+
+    /// <summary>Lo que el proyecto de la conversación actual le añade (para el aviso bajo el cuadro).</summary>
+    public string ProjectInfo => SelectedConversation is { } c && ProjectFor(c) is { } p
+        ? string.Join(" · ", new[]
+        {
+            p.Instructions.Length > 0 ? Loc.T("ProjectHasInstructions") : null,
+            p.PreferredModel,
+            p.WorkspaceFolder is { } w ? "📂 " + Path.GetFileName(w.TrimEnd('\\', '/')) : null,
+            p.WebAccess ? "🌐" : null
+        }.OfType<string>())
+        : string.Empty;
+
+    public bool HasProjectInfo => SelectedConversation?.HasFolder == true;
+    public string ProjectChipText => SelectedConversation?.Folder is { } name ? "📁 " + name : string.Empty;
+
+    private void UpdateProjectInfo()
+    {
+        OnPropertyChanged(nameof(ProjectInfo));
+        OnPropertyChanged(nameof(HasProjectInfo));
+        OnPropertyChanged(nameof(ProjectChipText));
     }
 
     // ───── Perfiles ─────
@@ -160,6 +291,13 @@ public partial class MainWindowViewModel : ViewModelBase
         conversation.ExportRequested += c => ExportRequested?.Invoke(c);
         conversation.DeleteRequested += c => RequestDelete(c);
         conversation.PinToggled += TogglePin;
+        conversation.NewInProjectRequested += c => { if (c.Folder is { } name) StartConversationInProject(name); };
+        conversation.EditProjectRequested += c => { if (c.Folder is { } name) OpenProjectEditor(name); };
+        conversation.MessageVersionChanged += c =>
+        {
+            SaveIfStarted(c);
+            if (c == SelectedConversation) UpdateContextUsage();
+        };
         conversation.MoveToFolderRequested += OpenFolderPicker;
         return conversation;
     }
@@ -335,6 +473,7 @@ public partial class MainWindowViewModel : ViewModelBase
             conversation.Folder = string.IsNullOrWhiteSpace(folder) ? null : folder;
             PlaceAtTopOfGroup(conversation);
             SaveIfStarted(conversation);
+            UpdateProjectInfo();
         }
         CloseFolderPicker();
     }
@@ -473,7 +612,7 @@ public partial class MainWindowViewModel : ViewModelBase
             foreach (var attachment in message.Attachments)
                 text.AppendLine(attachment.IsImage ? $"🖼️ `{attachment.Name}`" : $"📎 `{attachment.Name}`");
             if (message.HasAttachments) text.AppendLine();
-            text.AppendLine(message.Content.Trim());
+            text.AppendLine((message.IsAssistant ? message.AnswerText : message.Content).Trim());
         }
 
         return text.ToString();
@@ -809,14 +948,17 @@ public partial class MainWindowViewModel : ViewModelBase
         if (SelectedConversation is not { } conversation || conversation.Messages.LastOrDefault() != message) return;
         if (SelectedConnection is not { } connection || string.IsNullOrEmpty(SelectedModel)) return;
 
+        // La respuesta anterior no se pierde: queda como versión y se puede volver a ella con ‹ ›.
+        var previousVersions = message.AllVersions();
         conversation.Messages.Remove(message);
-        await GenerateReplyAsync(conversation, connection, SelectedModel);
+        await GenerateReplyAsync(conversation, connection, SelectedModel, previousVersions);
     }
 
     /// <summary>Máximo de rondas seguidas de herramientas en una misma respuesta.</summary>
     private const int MaxToolRounds = 15;
 
-    private async Task GenerateReplyAsync(ConversationViewModel conversation, ConnectionProfile connection, string model)
+    private async Task GenerateReplyAsync(ConversationViewModel conversation, ConnectionProfile connection, string model,
+        List<MessageVersion>? previousVersions = null)
     {
         conversation.ConnectionId = connection.Id;
         conversation.Model = model;
@@ -828,6 +970,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         // Con carpeta de trabajo o búsqueda web, la IA puede pedir herramientas; Golem las ejecuta y la IA sigue.
         var toolbox = ToolboxFor(conversation);
+        MessageViewModel? finalReply = null;
 
         try
         {
@@ -835,6 +978,7 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 var tools = toolbox is not null && round < MaxToolRounds ? toolbox : null;
                 var reply = await StreamReplyAsync(conversation, connection, model, tools, ct);
+                finalReply = reply;
                 if (reply.IsError || !reply.HasToolCalls || toolbox is null) break;
 
                 await RunToolsAsync(conversation, reply, toolbox, ct);
@@ -847,6 +991,29 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         finally
         {
+            // Al regenerar, la respuesta nueva se suma a las anteriores como una versión más.
+            if (previousVersions is { Count: > 0 } && finalReply is { IsError: false })
+            {
+                finalReply.AttachPreviousVersions(previousVersions);
+            }
+            else if (previousVersions is { Count: > 0 } && finalReply is { IsError: true } failed)
+            {
+                // Si falla al regenerar, se recupera la respuesta que había (el error se queda debajo).
+                var last = previousVersions[^1];
+                var restored = new MessageViewModel(new ChatMessage(ChatRole.Assistant, last.Content)
+                {
+                    CreatedAt = last.CreatedAt,
+                    TokensPerSecond = last.TokensPerSecond,
+                    DurationSeconds = last.DurationSeconds,
+                    ContextTokens = last.ContextTokens,
+                    ThinkingSeconds = last.ThinkingSeconds,
+                    Versions = previousVersions,
+                    VersionIndex = previousVersions.Count - 1
+                });
+                var index = conversation.Messages.IndexOf(failed);
+                if (index >= 0) conversation.Messages.Insert(index, restored);
+            }
+
             IsBusy = false;
             _generationCts.Dispose();
             _generationCts = null;
@@ -901,7 +1068,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 reply.ToolCalls = stats.ToolCalls.ToList();
 
             if (stats.ToolsUnsupported) _modelsWithoutTools.Add(ModelKey(connection, model));
-            if (toolbox is not null && (stats.ToolsUnsupported || !offerTools))
+            if (toolbox is { HasUserTools: true } && (stats.ToolsUnsupported || !offerTools))
                 reply.Content = (reply.Content.TrimEnd() + "\n\n_" + Loc.T("ToolsUnsupported") + "_").TrimStart();
 
             if (string.IsNullOrWhiteSpace(reply.Content) && !reply.HasToolCalls)
@@ -957,18 +1124,18 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private static string ModelKey(ConnectionProfile connection, string model) => connection.Id + "|" + model;
 
-    /// <summary>Herramientas de la carpeta de trabajo de la conversación (si tiene y sigue existiendo).</summary>
-    private static WorkspaceTools? WorkspaceFor(ConversationViewModel conversation) =>
-        conversation.HasWorkspace && Directory.Exists(conversation.WorkspaceFolder)
-            ? new WorkspaceTools(conversation.WorkspaceFolder!)
-            : null;
-
-    /// <summary>Todas las herramientas de la conversación, o null si no tiene ninguna.</summary>
-    private static AgentToolbox? ToolboxFor(ConversationViewModel conversation)
+    /// <summary>
+    /// Todas las herramientas de la conversación, o null si no tiene ninguna. La carpeta de trabajo
+    /// y la búsqueda web pueden venir de la propia conversación o de su proyecto.
+    /// </summary>
+    private AgentToolbox? ToolboxFor(ConversationViewModel conversation)
     {
-        var workspace = WorkspaceFor(conversation);
-        var web = conversation.WebAccess ? new WebTools(Http) : null;
-        return workspace is null && web is null ? null : new AgentToolbox(workspace, web);
+        var project = ProjectFor(conversation);
+        var folder = conversation.HasWorkspace ? conversation.WorkspaceFolder : project?.WorkspaceFolder;
+        var workspace = !string.IsNullOrEmpty(folder) && Directory.Exists(folder) ? new WorkspaceTools(folder) : null;
+        var web = conversation.WebAccess || project?.WebAccess == true ? new WebTools(Http) : null;
+        var memory = _settings.MemoryEnabled ? new MemoryTools(_memory) : null;
+        return workspace is null && web is null && memory is null ? null : new AgentToolbox(workspace, web, memory);
     }
 
     [RelayCommand]
@@ -1107,6 +1274,10 @@ public partial class MainWindowViewModel : ViewModelBase
             }
             case WebTools.WebSearch:
                 return ("🌐 " + Loc.T("ToolWebSearch", args.String("query") ?? string.Empty), null);
+            case MemoryTools.Remember:
+                return ("🧠 " + Loc.T("ToolRemember", args.String("fact") ?? string.Empty), null);
+            case MemoryTools.Forget:
+                return ("🧠 " + Loc.T("ToolForget", args.String("memory") ?? string.Empty), null);
             case WebTools.GetWeather:
                 return ("🌦️ " + Loc.T("ToolWeather", args.String("place") ?? string.Empty), null);
             case WebTools.FetchUrl:
@@ -1258,7 +1429,7 @@ public partial class MainWindowViewModel : ViewModelBase
             await foreach (var chunk in provider.StreamChatAsync(model, history, options, null, _generationCts.Token))
                 summary.Append(chunk);
 
-            var text = summary.ToString().Trim();
+            var text = MessageViewModel.SplitReasoning(summary.ToString()).Answer.Trim();
             if (text.Length == 0) throw new InvalidOperationException(Loc.T("ReplyEmpty"));
 
             conversation.Messages.Add(new MessageViewModel(ChatRole.System, text) { IsSummary = true });
@@ -1338,6 +1509,10 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!string.IsNullOrWhiteSpace(instructions))
             history.Add(new ChatMessage(ChatRole.System, instructions));
 
+        // Instrucciones del proyecto, además de las del perfil.
+        if (ProjectFor(conversation) is { Instructions.Length: > 0 } project)
+            history.Add(new ChatMessage(ChatRole.System, Loc.T("ProjectPreamble", project.Name) + "\n\n" + project.Instructions));
+
         // Si la conversación se compactó, solo se envía el último resumen y lo que vino después.
         var lastSummary = conversation.LastSummaryIndex;
         if (lastSummary >= 0)
@@ -1371,7 +1546,8 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>Texto que recibe la IA: el contenido de cada adjunto seguido del mensaje.</summary>
     private static string ComposeForModel(MessageViewModel message)
     {
-        if (!message.HasAttachments) return message.Content;
+        // A la IA no se le reenvía su propio razonamiento, solo la respuesta.
+        if (!message.HasAttachments) return message.IsAssistant ? message.AnswerText : message.Content;
 
         var text = new StringBuilder();
         foreach (var attachment in message.Attachments.Where(a => !a.IsImage))
@@ -1437,6 +1613,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
         EditContextSize = ContextOptions.FirstOrDefault(o => o.Value == _settings.ContextSize) ?? ContextOptions[2];
         EditTheme = ThemeManager.Find(_settings.Theme);
+        EditMemoryEnabled = _settings.MemoryEnabled;
+        EditableMemories.Clear();
+        foreach (var item in _memory.Items)
+            EditableMemories.Add(new MemoryItemViewModel(item));
+        NewMemoryText = string.Empty;
         EditAutoCompact = _settings.AutoCompact;
         EditConfirmFileChanges = _settings.ConfirmFileChanges;
         EditAutoCompactPercent = _settings.AutoCompactPercent;
@@ -1594,6 +1775,32 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _editConfirmFileChanges = true;
 
+    // ───── Memoria (pestaña de Ajustes) ─────
+
+    [ObservableProperty]
+    private bool _editMemoryEnabled = true;
+
+    public ObservableCollection<MemoryItemViewModel> EditableMemories { get; } = new();
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddMemoryCommand))]
+    private string _newMemoryText = string.Empty;
+
+    private bool CanAddMemory() => NewMemoryText.Trim().Length > 0;
+
+    [RelayCommand(CanExecute = nameof(CanAddMemory))]
+    private void AddMemory()
+    {
+        EditableMemories.Add(new MemoryItemViewModel(new MemoryItem { Text = NewMemoryText.Trim() }));
+        NewMemoryText = string.Empty;
+    }
+
+    [RelayCommand]
+    private void RemoveMemory(MemoryItemViewModel? item)
+    {
+        if (item is not null) EditableMemories.Remove(item);
+    }
+
     /// <summary>Tema elegido en Ajustes (se aplica al momento para verlo).</summary>
     [ObservableProperty]
     private GolemThemeInfo? _editTheme;
@@ -1687,6 +1894,8 @@ public partial class MainWindowViewModel : ViewModelBase
         _settings.AutoCompact = EditAutoCompact;
         _settings.ConfirmFileChanges = EditConfirmFileChanges;
         _settings.Theme = EditTheme?.Id ?? ThemeManager.DefaultId;
+        _settings.MemoryEnabled = EditMemoryEnabled;
+        TryRun(() => _memory.ReplaceAll(EditableMemories.Select(m => m.ToModel())));
         _settings.AutoCompactPercent = (int)Math.Round(EditAutoCompactPercent);
         _settings.KeepInTray = EditKeepInTray;
         _settings.QuickAskHotkey = EditQuickAskHotkey;
@@ -1712,11 +1921,186 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>Se llama al cerrar la aplicación.</summary>
     public void SaveAll()
     {
-        _generationCts?.Cancel();
-        TryRun(() => _settingsService.Save(_settings));
+        // Tras restaurar una copia no se guarda nada: se sobrescribiría lo restaurado.
+        if (_restored) return;
 
+        _generationCts?.Cancel();
+        WriteEverything();
+    }
+
+    private void WriteEverything()
+    {
+        TryRun(() => _settingsService.Save(_settings));
         foreach (var conversation in Conversations.Where(c => c.HasMessages))
             TryRun(() => _store.Save(conversation.ToModel()));
+    }
+
+    // ───────────────────────── Bienvenida ─────────────────────────
+
+    [ObservableProperty]
+    private WelcomeViewModel? _welcome;
+
+    [ObservableProperty]
+    private bool _isWelcomeOpen;
+
+    private string _languageBeforeWelcome = "es";
+
+    [RelayCommand]
+    private void ShowWelcome()
+    {
+        IsSettingsOpen = false;
+        OpenWelcome();
+    }
+
+    private void OpenWelcome()
+    {
+        _languageBeforeWelcome = _settings.Language ?? Loc.Languages[0].Code;
+        Welcome = new WelcomeViewModel(Http, _settings.Connections, _languageBeforeWelcome, FinishWelcome);
+        IsWelcomeOpen = true;
+    }
+
+    private void FinishWelcome(ConnectionProfile? connection, string? model)
+    {
+        var language = Welcome?.LanguageCode ?? _settings.Language;
+        IsWelcomeOpen = false;
+        Welcome = null;
+
+        _settings.OnboardingDone = true;
+        _settings.Language = language;
+
+        // Si se cambió el idioma la primera vez, los perfiles de serie se crean en el idioma nuevo.
+        if (language != _languageBeforeWelcome && !Conversations.Any(c => c.HasMessages))
+        {
+            _settings.Profiles = ProfileDefaults.Create(_settings.SystemPrompt);
+            Profiles.Clear();
+            foreach (var profile in _settings.Profiles) Profiles.Add(profile);
+            _settings.ActiveProfileId = null;
+            RebuildProfileOptions();
+            foreach (var conversation in Conversations) ApplyProfileInfo(conversation);
+        }
+        RefreshGroups();
+        OnPropertyChanged(nameof(CurrentVersionLabel));
+
+        // Motor y modelo elegidos.
+        if (model is not null) _pendingModel = model;
+        if (connection is not null && Connections.FirstOrDefault(c => c.Id == connection.Id) is { } chosen)
+        {
+            if (chosen == SelectedConnection) _ = RefreshModelsAsync();
+            else SelectedConnection = chosen;
+        }
+        else
+        {
+            _ = RefreshModelsAsync();
+        }
+
+        TryRun(() => _settingsService.Save(_settings));
+    }
+
+    // ───────────────────────── Copias de seguridad e importación ─────────────────────────
+
+    private bool _restored;
+    private string? _pendingRestore;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDataStatus))]
+    private string? _dataStatus;
+
+    public bool HasDataStatus => !string.IsNullOrEmpty(DataStatus);
+
+    public static string DataDirectory => AppPaths.DataDirectory;
+
+    public static string SuggestedBackupName => $"Golem-{DateTime.Now:yyyy-MM-dd}.{BackupService.Extension}";
+
+    /// <summary>Pide a la app que se reinicie (tras restaurar una copia).</summary>
+    public event EventHandler? RestartRequested;
+
+    /// <summary>Guarda todo en un archivo .zip.</summary>
+    public async Task CreateBackupAsync(string path)
+    {
+        try
+        {
+            WriteEverything();
+            await Task.Run(() => BackupService.Create(path));
+            DataStatus = Loc.T("BackupCreated", Path.GetFileName(path));
+        }
+        catch (Exception ex)
+        {
+            DataStatus = Loc.T("BackupFailed", ex.Message);
+        }
+    }
+
+    [ObservableProperty]
+    private bool _isRestoreConfirmOpen;
+
+    /// <summary>Comprueba el archivo y pide confirmación antes de restaurar.</summary>
+    public void RequestRestore(string path)
+    {
+        if (IsBusy)
+        {
+            DataStatus = Loc.T("RestoreBusy");
+            return;
+        }
+        if (!BackupService.IsBackup(path))
+        {
+            DataStatus = Loc.T("RestoreInvalid");
+            return;
+        }
+        _pendingRestore = path;
+        IsRestoreConfirmOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelRestore()
+    {
+        IsRestoreConfirmOpen = false;
+        _pendingRestore = null;
+    }
+
+    [RelayCommand]
+    private void ConfirmRestore()
+    {
+        IsRestoreConfirmOpen = false;
+        if (_pendingRestore is not { } path) return;
+
+        try
+        {
+            WriteEverything(); // lo actual queda en la copia de seguridad previa
+            BackupService.Restore(path);
+            _restored = true;
+            RestartRequested?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            DataStatus = Loc.T("RestoreFailed", ex.Message);
+        }
+        _pendingRestore = null;
+    }
+
+    /// <summary>Importa conversaciones de ChatGPT u Open WebUI a un proyecto con el nombre del origen.</summary>
+    public async Task ImportChatsAsync(string path)
+    {
+        try
+        {
+            var result = await Task.Run(() => ChatImporter.Import(path));
+            if (result.Conversations.Count == 0)
+            {
+                DataStatus = Loc.T("ImportEmpty");
+                return;
+            }
+
+            foreach (var conversation in result.Conversations)
+            {
+                TryRun(() => _store.Save(conversation));
+                Conversations.Add(Track(new ConversationViewModel(conversation)));
+            }
+
+            ApplySearch(); // también reordena los grupos
+            DataStatus = Loc.T("ImportDone", result.Conversations.Count, result.Source);
+        }
+        catch (Exception ex)
+        {
+            DataStatus = Loc.T("ImportFailed", ex.Message);
+        }
     }
 
     private void TryRun(Action action)
