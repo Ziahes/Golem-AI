@@ -451,7 +451,7 @@
           </ItemsControl>
 
           <Border Classes="composer">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
               <!-- Runa ámbar -->
               <Viewbox Grid.Column="0" Width="16" Height="16" Margin="0,0,12,0" VerticalAlignment="Center">
                 <Path Stroke="{DynamicResource RuneBrush}"
@@ -485,8 +485,20 @@
                           Data="M3 5 A1 1 0 0 1 4 4 H9.5 L11.5 6 H20 A1 1 0 0 1 21 7 V19 A1 1 0 0 1 20 20 H4 A1 1 0 0 1 3 19 Z M5 8 V18 H19 V8 Z M11 10 H13 V12 H15 V14 H13 V16 H11 V14 H9 V12 H11 Z" />
               </Button>
 
-              <!-- Botón del clip: adjuntar archivos -->
+              <!-- Búsqueda web: la IA puede buscar en internet y leer páginas -->
               <Button Grid.Column="3"
+                      Classes="ghost round"
+                      Classes.active="{Binding SelectedConversation.WebAccess, FallbackValue=False}"
+                      Margin="8,0,0,0"
+                      VerticalAlignment="Bottom"
+                      ToolTip.Tip="{i18n:T WebAccessTooltip}"
+                      Command="{Binding ToggleWebAccessCommand}">
+                <PathIcon Width="18" Height="18"
+                          Data="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95c-.32-1.25-.78-2.45-1.38-3.56 1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2 0 .68.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.9-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2 0-.68.07-1.35.16-2h4.68c.09.65.16 1.32.16 2 0 .68-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2 0-.68-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z" />
+              </Button>
+
+              <!-- Botón del clip: adjuntar archivos -->
+              <Button Grid.Column="4"
                       x:Name="AttachButton"
                       Classes="ghost round"
                       Margin="8,0,0,0"
@@ -497,7 +509,7 @@
               </Button>
 
               <!-- Botón del robot: elegir motor y modelo -->
-              <Button Grid.Column="4"
+              <Button Grid.Column="5"
                       x:Name="ModelButton"
                       Classes="ghost round"
                       Margin="8,0,0,0"
@@ -560,7 +572,7 @@
                 </Button.Flyout>
               </Button>
 
-              <Button Grid.Column="5"
+              <Button Grid.Column="6"
                       Classes="rune round"
                       Margin="8,0,0,0"
                       VerticalAlignment="Bottom"
@@ -571,7 +583,7 @@
                           Data="M12 3 L4.5 10.5 L6.6 12.6 L10.5 8.7 L10.5 21 L13.5 21 L13.5 8.7 L17.4 12.6 L19.5 10.5 Z" />
               </Button>
 
-              <Button Grid.Column="5"
+              <Button Grid.Column="6"
                       Classes="danger round"
                       Margin="8,0,0,0"
                       VerticalAlignment="Bottom"
@@ -597,6 +609,16 @@
                   <Button Classes="ghost" Padding="4,0" FontSize="10" Content="✕"
                           ToolTip.Tip="{i18n:T WorkspaceRemove}"
                           Command="{Binding ClearWorkspaceCommand}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="chip workspace"
+                      IsVisible="{Binding SelectedConversation.WebAccess, FallbackValue=False}"
+                      ToolTip.Tip="{i18n:T WebAccessTooltip}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock FontSize="11" VerticalAlignment="Center" Text="🌐" />
+                  <TextBlock FontSize="11" VerticalAlignment="Center" Text="{i18n:T WebAccessOn}" />
+                  <Button Classes="ghost" Padding="4,0" FontSize="10" Content="✕"
+                          Command="{Binding ToggleWebAccessCommand}" />
                 </StackPanel>
               </Border>
               <TextBlock Classes="muted" FontSize="11" Foreground="{DynamicResource RuneBrush}"

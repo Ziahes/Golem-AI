@@ -13,7 +13,8 @@ public sealed record UpdateInfo(
     string ReleaseUrl,
     bool IsNewer,
     UpdateAsset? Installer = null,
-    UpdateAsset? Portable = null);
+    UpdateAsset? Portable = null,
+    UpdateAsset? LinuxPortable = null);
 
 /// <summary>Comprueba en GitHub si hay una versión de Golem más reciente que la instalada.</summary>
 public static class UpdateChecker
@@ -40,7 +41,7 @@ public static class UpdateChecker
                       && Normalize(latest) > Normalize(current);
 
         // Archivos del release: el instalador (Golem-Setup-…-win-x64.exe) y el portable (Golem-v…-win-x64.exe).
-        UpdateAsset? installer = null, portable = null;
+        UpdateAsset? installer = null, portable = null, linux = null;
         if (doc.RootElement.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
         {
             foreach (var asset in assets.EnumerateArray())
@@ -48,15 +49,22 @@ public static class UpdateChecker
                 var name = asset.GetStringOrNull("name");
                 var download = asset.GetStringOrNull("browser_download_url");
                 if (name is null || download is null) continue;
-                if (!name.EndsWith("-win-x64.exe", StringComparison.OrdinalIgnoreCase)) continue;
 
                 var item = new UpdateAsset(name, download, asset.GetInt64OrNull("size") ?? 0);
+                if (name.StartsWith("Golem-v", StringComparison.OrdinalIgnoreCase)
+                    && name.EndsWith("-linux-x64", StringComparison.OrdinalIgnoreCase))
+                {
+                    linux = item;
+                    continue;
+                }
+                if (!name.EndsWith("-win-x64.exe", StringComparison.OrdinalIgnoreCase)) continue;
+
                 if (name.StartsWith("Golem-Setup-", StringComparison.OrdinalIgnoreCase)) installer = item;
                 else if (name.StartsWith("Golem-v", StringComparison.OrdinalIgnoreCase)) portable = item;
             }
         }
 
-        return new UpdateInfo(tag, url, isNewer, installer, portable);
+        return new UpdateInfo(tag, url, isNewer, installer, portable, linux);
     }
 
     private static Version Normalize(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0));

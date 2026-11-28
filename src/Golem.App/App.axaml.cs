@@ -89,7 +89,8 @@ public partial class App : Application
         var open = new NativeMenuItem(Loc.T("TrayOpen"));
         open.Click += (_, _) => ShowMainWindow();
 
-        var quick = new NativeMenuItem(Loc.T("TrayQuick") + "   Ctrl+Alt+G");
+        // El atajo global solo existe en Windows.
+        var quick = new NativeMenuItem(Loc.T("TrayQuick") + (OperatingSystem.IsWindows() ? "   Ctrl+Alt+G" : string.Empty));
         quick.Click += (_, _) => ShowQuickAsk();
 
         var exit = new NativeMenuItem(Loc.T("TrayExit"));

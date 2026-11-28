@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -55,10 +56,15 @@ public sealed class WorkspaceTools
     public const string CreateDirectory = "create_directory";
     public const string MovePath = "move_path";
     public const string DeletePath = "delete_path";
+    public const string SearchFiles = "search_files";
+    public const string RunCommand = "run_command";
 
     private const int MaxReadChars = 100_000;
     private const int MaxListEntries = 300;
     private const int MaxListDepth = 4;
+    private const int MaxSearchMatches = 100;
+    private const long MaxSearchFileSize = 2 * 1024 * 1024;
+    private const int MaxCommandOutput = 20_000;
     private static readonly string[] SkippedFolders = [".git", "node_modules", ".vs", "bin", "obj"];
 
     private readonly string _root;
@@ -72,7 +78,10 @@ public sealed class WorkspaceTools
 
     /// <summary>¿La herramienta cambia algo en el disco? (las que pueden necesitar confirmación)</summary>
     public static bool IsModifying(string name) =>
-        name is WriteFile or EditFile or CreateDirectory or MovePath or DeletePath;
+        name is WriteFile or EditFile or CreateDirectory or MovePath or DeletePath or RunCommand;
+
+    /// <summary>Intérprete de comandos del sistema (PowerShell en Windows, bash en el resto).</summary>
+    public static string ShellName => OperatingSystem.IsWindows() ? "PowerShell" : "bash";
 
     public static IReadOnlyList<ToolDefinition> Definitions { get; } =
     [
@@ -113,15 +122,37 @@ public sealed class WorkspaceTools
             }, "source", "destination")),
         new(DeletePath,
             "Delete a file or folder in the workspace (it goes to the recycle bin).",
-            Schema(new() { ["path"] = Prop("string", "Path relative to the workspace root.") }, "path"))
+            Schema(new() { ["path"] = Prop("string", "Path relative to the workspace root.") }, "path")),
+        new(SearchFiles,
+            "Search for a text in the files of the workspace and return the matching lines with their file and line number.",
+            Schema(new()
+            {
+                ["query"] = Prop("string", "Text to search for (case-insensitive)."),
+                ["path"] = Prop("string", "Folder to search in, relative to the workspace root. Defaults to the root."),
+                ["file_pattern"] = Prop("string", "Optional file name pattern, for example \"*.cs\" or \"*.md\".")
+            }, "query")),
+        new(RunCommand,
+            $"Run a {ShellName} command in the workspace folder and return its output. Use it to build or run code, use git, or other tasks the file tools cannot do. Commands must not wait for user input.",
+            Schema(new()
+            {
+                ["command"] = Prop("string", $"The {ShellName} command to run."),
+                ["timeout_seconds"] = Prop("integer", "Maximum time to wait, in seconds (default 60, maximum 300).")
+            }, "command"))
     ];
 
     /// <summary>Texto que se añade a las instrucciones para que la IA sepa que puede usar las herramientas.</summary>
     public string SystemInstructions =>
         $"You have access to a workspace folder on the user's computer: \"{_root}\". " +
-        "Use the provided tools to list, read, create, edit, move and delete files and folders inside it whenever the user asks you to work with files. " +
+        "Use the provided tools to list, read, search, create, edit, move and delete files and folders inside it whenever the user asks you to work with files. " +
+        $"You can also run {ShellName} commands in that folder. " +
         "All paths are relative to the workspace root. Do not just show file contents in the chat when the user asks you to create or change a file: use the tools. " +
         "Before editing a file, read it. After using tools, briefly tell the user what you did.";
+
+    /// <summary>Ejecuta una herramienta (los comandos, de forma asíncrona y cancelable).</summary>
+    public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct) =>
+        call.Name == RunCommand
+            ? RunCommandAsync(new ToolArguments(call.Arguments), ct)
+            : Task.Run(() => Execute(call), ct);
 
     public ToolResult Execute(ToolCall call)
     {
@@ -138,6 +169,7 @@ public sealed class WorkspaceTools
                 CreateDirectory => MakeDirectory(Required(args, "path")),
                 MovePath => Move(Required(args, "source"), Required(args, "destination")),
                 DeletePath => Delete(Required(args, "path")),
+                SearchFiles => Search(Required(args, "query"), args.String("path") ?? ".", args.String("file_pattern")),
                 _ => new ToolResult(false, $"Unknown tool: {call.Name}")
             };
         }
@@ -301,8 +333,142 @@ public sealed class WorkspaceTools
         if (target == Root) return new ToolResult(false, "Error: the workspace folder itself cannot be deleted.");
         if (!File.Exists(target) && !Directory.Exists(target)) return new ToolResult(false, $"Error: \"{path}\" does not exist.");
 
-        RecycleBin.Send(target);
-        return new ToolResult(true, $"Deleted \"{Relative(target)}\" (moved to the recycle bin).");
+        var recycled = RecycleBin.Send(target);
+        return new ToolResult(true, recycled
+            ? $"Deleted \"{Relative(target)}\" (moved to the recycle bin)."
+            : $"Deleted \"{Relative(target)}\" permanently (no recycle bin available).");
+    }
+
+    private ToolResult Search(string query, string path, string? pattern)
+    {
+        var folder = Resolve(path);
+        if (!Directory.Exists(folder)) return new ToolResult(false, $"Error: folder \"{path}\" does not exist.");
+
+        var options = new EnumerationOptions { RecurseSubdirectories = false, IgnoreInaccessible = true };
+        var filePattern = string.IsNullOrWhiteSpace(pattern) ? "*" : pattern.Trim();
+        var matches = new List<string>();
+        var truncated = false;
+
+        void Walk(string current)
+        {
+            foreach (var file in Directory.EnumerateFiles(current, filePattern, options))
+            {
+                if (matches.Count >= MaxSearchMatches) { truncated = true; return; }
+                var info = new FileInfo(file);
+                if (info.Length > MaxSearchFileSize) continue;
+
+                string[] lines;
+                try
+                {
+                    lines = File.ReadAllLines(file);
+                }
+                catch (IOException)
+                {
+                    continue;
+                }
+                if (lines.Any(l => l.Contains('\0'))) continue; // binario
+
+                for (var i = 0; i < lines.Length && matches.Count < MaxSearchMatches; i++)
+                {
+                    if (!lines[i].Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+                    var text = lines[i].Trim();
+                    if (text.Length > 200) text = text[..200] + "…";
+                    matches.Add($"{Relative(file)}:{i + 1}: {text}");
+                }
+            }
+
+            foreach (var dir in Directory.EnumerateDirectories(current, "*", options))
+            {
+                if (matches.Count >= MaxSearchMatches) { truncated = true; return; }
+                if (!SkippedFolders.Contains(Path.GetFileName(dir), StringComparer.OrdinalIgnoreCase))
+                    Walk(dir);
+            }
+        }
+
+        Walk(folder);
+        if (matches.Count == 0) return new ToolResult(true, $"No matches for \"{query}\".");
+        if (truncated) matches.Add($"… (stopped after {MaxSearchMatches} matches)");
+        return new ToolResult(true, string.Join('\n', matches));
+    }
+
+    private async Task<ToolResult> RunCommandAsync(ToolArguments args, CancellationToken ct)
+    {
+        var command = args.String("command");
+        if (string.IsNullOrWhiteSpace(command)) return new ToolResult(false, "Error: missing required argument \"command\".");
+
+        var seconds = int.TryParse(args.String("timeout_seconds"), out var t) ? Math.Clamp(t, 5, 300) : 60;
+
+        var start = OperatingSystem.IsWindows()
+            ? new ProcessStartInfo("powershell.exe")
+            {
+                ArgumentList = { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command }
+            }
+            : new ProcessStartInfo("/bin/bash") { ArgumentList = { "-lc", command } };
+        start.WorkingDirectory = _root;
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        start.RedirectStandardInput = true;
+        start.UseShellExecute = false;
+        start.CreateNoWindow = true;
+        start.StandardOutputEncoding = Encoding.UTF8;
+        start.StandardErrorEncoding = Encoding.UTF8;
+
+        using var process = new Process { StartInfo = start };
+        var output = new StringBuilder();
+        void Append(string? line)
+        {
+            if (line is null) return;
+            lock (output)
+            {
+                if (output.Length < MaxCommandOutput) output.AppendLine(line);
+            }
+        }
+        process.OutputDataReceived += (_, e) => Append(e.Data);
+        process.ErrorDataReceived += (_, e) => Append(e.Data);
+
+        try
+        {
+            process.Start();
+        }
+        catch (Exception ex)
+        {
+            return new ToolResult(false, $"Error: could not start {ShellName}: {ex.Message}");
+        }
+
+        process.StandardInput.Close(); // sin entrada: un comando que pida datos termina en vez de quedarse esperando
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
+        var timedOut = false;
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            timedOut = !ct.IsCancellationRequested;
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+                // Ya había terminado.
+            }
+        }
+
+        string text;
+        lock (output) text = output.ToString().TrimEnd();
+        if (text.Length >= MaxCommandOutput) text += "\n… (output truncated)";
+        if (text.Length == 0) text = "(no output)";
+
+        if (ct.IsCancellationRequested) return new ToolResult(false, "The user stopped the command.\n" + text);
+        if (timedOut) return new ToolResult(false, $"The command did not finish in {seconds} seconds and was stopped.\n{text}");
+
+        var code = process.ExitCode;
+        return new ToolResult(code == 0, $"Exit code {code}\n{text}");
     }
 
     // ───────────────────────── Utilidades ─────────────────────────
@@ -337,14 +503,16 @@ public sealed class WorkspaceTools
 /// <summary>Envía archivos y carpetas a la papelera de reciclaje de Windows.</summary>
 public static class RecycleBin
 {
-    public static void Send(string path)
+    /// <summary>Devuelve true si fue a la papelera y false si hubo que borrarlo del todo.</summary>
+    public static bool Send(string path)
     {
         if (!OperatingSystem.IsWindows())
         {
-            // En otros sistemas no hay una papelera común: se borra.
+            // En Linux se usa la papelera del escritorio (gio trash); si no está, se borra.
+            if (TryGioTrash(path)) return true;
             if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
             else File.Delete(path);
-            return;
+            return false;
         }
 
         var operation = new ShFileOpStruct
@@ -357,6 +525,22 @@ public static class RecycleBin
         var result = SHFileOperation(ref operation);
         if (result != 0 || operation.fAnyOperationsAborted)
             throw new IOException($"Could not move \"{path}\" to the recycle bin (code {result}).");
+        return true;
+    }
+
+    private static bool TryGioTrash(string path)
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo("gio") { ArgumentList = { "trash", path }, UseShellExecute = false, CreateNoWindow = true });
+            if (process is null) return false;
+            process.WaitForExit(10_000);
+            return process.HasExited && process.ExitCode == 0 && !File.Exists(path) && !Directory.Exists(path);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private const uint FoDelete = 0x0003;

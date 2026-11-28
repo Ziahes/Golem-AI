@@ -20,6 +20,7 @@ public partial class ConversationViewModel : ViewModelBase
         _isPinned = model.IsPinned;
         _folder = model.Folder;
         _workspaceFolder = model.WorkspaceFolder;
+        _webAccess = model.WebAccess;
 
         foreach (var message in model.Messages)
             Messages.Add(new MessageViewModel(message));
@@ -93,6 +94,10 @@ public partial class ConversationViewModel : ViewModelBase
     private string? _workspaceFolder;
 
     public bool HasWorkspace => !string.IsNullOrEmpty(WorkspaceFolder);
+
+    /// <summary>Búsqueda web activada en esta conversación.</summary>
+    [ObservableProperty]
+    private bool _webAccess;
 
     public string WorkspaceName => HasWorkspace
         ? Path.GetFileName(WorkspaceFolder!.TrimEnd('\\', '/')) is { Length: > 0 } name ? name : WorkspaceFolder!
@@ -208,6 +213,7 @@ public partial class ConversationViewModel : ViewModelBase
         IsPinned = IsPinned,
         Folder = Folder,
         WorkspaceFolder = WorkspaceFolder,
+        WebAccess = WebAccess,
         Messages = Messages
             .Where(m => !m.IsError && (!string.IsNullOrEmpty(m.Content) || m.HasAttachments || m.HasToolCalls))
             .Select(m => m.ToModel())

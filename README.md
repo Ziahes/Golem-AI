@@ -15,7 +15,7 @@ Golem is a desktop app for chatting with **AI models that run on your own machin
 It is not tied to a single engine: it connects to **Ollama** and to any server with an **OpenAI-compatible API**,
 so you can switch engines without switching apps.
 
-Your conversations never leave your computer.
+Your conversations never leave your computer, unless you turn on web search in a conversation.
 
 ## ✨ Features
 
@@ -32,7 +32,8 @@ Your conversations never leave your computer.
 - 💬 **Conversation history** saved to disk, with search, rename, duplicate and Markdown export.
 - 📌 **Pinned conversations and folders** to keep the sidebar organized.
 - 📏 **Context control**: choose the context size, see how much is used and compact long conversations into a summary.
-- 🛠️ **Works with your files**: give a conversation a folder and the model can create, edit, move and delete files in it, with your approval.
+- 🛠️ **Works with your files**: give a conversation a folder and the model can search, create, edit, move and delete files in it and run commands, with your approval.
+- 🌐 **Web search**: let the model search the internet with DuckDuckGo and read pages, one conversation at a time.
 - 🎨 **Themes**: Granite, Obsidian, Marble, Moss and Glacier.
 - ⬆️ **One-click updates** from Settings.
 - 🗔 **Lives in the tray**, with **Quick ask** from anywhere (`Ctrl+Alt+G`) and a notice when an answer is ready.
@@ -48,6 +49,7 @@ Get it from the [Releases](https://github.com/Ziahes/Golem-AI/releases/latest) p
 - **Installer** (`Golem-Setup-…-win-x64.exe`): adds Golem to the Start menu, can create a desktop shortcut,
   can start it with Windows and can be uninstalled from Windows Settings.
 - **Portable** (`Golem-…-win-x64.exe`): a single file you can run from anywhere.
+- **Linux** (`Golem-…-linux-x64`): a single file. Make it executable with `chmod +x Golem-*-linux-x64` and run it.
 
 ## 🔌 Supported engines
 

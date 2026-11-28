@@ -9,6 +9,26 @@ Todos los cambios relevantes de Golem se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.9.0] - 2026-11-28
+
+### Añadido
+
+- **Búsqueda web**: un nuevo botón con un globo junto al cuadro de escritura activa el acceso a
+  internet en una conversación. El modelo puede buscar con DuckDuckGo, leer páginas web y
+  consultar el tiempo (Open-Meteo), citando sus fuentes. Viene desactivado, así que nada sale de
+  tu ordenador salvo que lo actives.
+- **Comandos**: con una carpeta de trabajo, el modelo puede ejecutar comandos de PowerShell
+  (bash en Linux) en ella, con el mismo ajuste de permiso que los cambios en archivos. Los
+  comandos tienen un tiempo máximo y se detienen con el botón Detener.
+- **Buscar en archivos**: el modelo puede encontrar texto en los archivos de la carpeta de trabajo.
+- **Versión para Linux**: un único ejecutable para Linux x64, con papelera del escritorio y
+  actualización en un clic.
+
+### Cambiado
+
+- Cuando un modelo no admite herramientas, Golem lo recuerda durante la sesión y deja de ofrecérselas.
+- Se recuerda al modelo que responda en tu idioma aunque los resultados de las herramientas estén en inglés.
+
 ## [0.8.0] - 2026-11-28
 
 ### Añadido
@@ -190,6 +210,7 @@ independiente del motor y centrado en la privacidad.
 - Se fuerza `Tmds.DBus.Protocol` 0.21.3 para corregir la vulnerabilidad
   [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) heredada de Avalonia.
 
+[0.9.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.9.0
 [0.8.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.6.0

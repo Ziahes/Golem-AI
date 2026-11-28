@@ -29,16 +29,22 @@ public static class AppUpdater
 
     public static InstallKind DetectInstallKind()
     {
-        if (!OperatingSystem.IsWindows() || Environment.ProcessPath is not { } exe)
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) || Environment.ProcessPath is not { } exe)
             return InstallKind.Unsupported;
 
         // Con "dotnet run" o desde Visual Studio, Golem.dll está junto al ejecutable: no se toca.
         if (File.Exists(Path.Combine(AppContext.BaseDirectory, "Golem.dll")))
             return InstallKind.Unsupported;
 
-        var folder = Path.GetDirectoryName(exe) ?? string.Empty;
-        if (SameFolder(InstallLocation(RegistryHive.CurrentUser), folder)) return InstallKind.InstalledForUser;
-        if (SameFolder(InstallLocation(RegistryHive.LocalMachine), folder)) return InstallKind.InstalledForAll;
+        // En Linux solo existe la versión portable.
+        if (OperatingSystem.IsLinux()) return InstallKind.Portable;
+
+        if (OperatingSystem.IsWindows())
+        {
+            var folder = Path.GetDirectoryName(exe) ?? string.Empty;
+            if (SameFolder(InstallLocation(RegistryHive.CurrentUser), folder)) return InstallKind.InstalledForUser;
+            if (SameFolder(InstallLocation(RegistryHive.LocalMachine), folder)) return InstallKind.InstalledForAll;
+        }
         return InstallKind.Portable;
     }
 
@@ -66,7 +72,7 @@ public static class AppUpdater
     public static UpdateAsset? AssetFor(UpdateInfo update, InstallKind kind) => kind switch
     {
         InstallKind.InstalledForUser or InstallKind.InstalledForAll => update.Installer,
-        InstallKind.Portable => update.Portable,
+        InstallKind.Portable => OperatingSystem.IsLinux() ? update.LinuxPortable : update.Portable,
         _ => null
     };
 
@@ -137,6 +143,12 @@ public static class AppUpdater
                 File.Move(old, exe); // se deja todo como estaba
                 throw;
             }
+
+            // En Linux el archivo descargado no tiene permiso de ejecución.
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(exe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                                          | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
+                                          | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
 
             Process.Start(new ProcessStartInfo(exe, WaitPidArgument + pid) { UseShellExecute = false });
             return;

@@ -32,5 +32,8 @@ public sealed class Conversation
     /// <summary>Carpeta del disco en la que la IA puede trabajar con archivos (null = sin acceso).</summary>
     public string? WorkspaceFolder { get; set; }
 
+    /// <summary>La IA puede buscar en internet y leer páginas web en esta conversación.</summary>
+    public bool WebAccess { get; set; }
+
     public List<ChatMessage> Messages { get; set; } = new();
 }

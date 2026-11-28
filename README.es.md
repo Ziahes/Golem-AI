@@ -15,7 +15,7 @@ Golem es una aplicación de escritorio para chatear con **modelos de IA que se e
 No depende de un único motor: se conecta a **Ollama** y a cualquier servidor **compatible con la API de OpenAI**,
 así que puedes cambiar de motor sin cambiar de programa.
 
-Tus conversaciones no salen de tu máquina.
+Tus conversaciones no salen de tu máquina, salvo que actives la búsqueda web en una conversación.
 
 ## ✨ Funciones
 
@@ -32,7 +32,8 @@ Tus conversaciones no salen de tu máquina.
 - 💬 **Historial de conversaciones** guardado en disco, con buscador, renombrar, duplicar y exportar a Markdown.
 - 📌 **Conversaciones fijadas y carpetas** para tener la barra lateral ordenada.
 - 📏 **Control del contexto**: elige el tamaño del contexto, mira cuánto está en uso y compacta las conversaciones largas en un resumen.
-- 🛠️ **Trabaja con tus archivos**: asigna una carpeta a una conversación y el modelo podrá crear, editar, mover y borrar archivos en ella, con tu permiso.
+- 🛠️ **Trabaja con tus archivos**: asigna una carpeta a una conversación y el modelo podrá buscar, crear, editar, mover y borrar archivos en ella y ejecutar comandos, con tu permiso.
+- 🌐 **Búsqueda web**: deja que el modelo busque en internet con DuckDuckGo y lea páginas, conversación a conversación.
 - 🎨 **Temas**: Granito, Obsidiana, Mármol, Musgo y Glaciar.
 - ⬆️ **Actualización en un clic** desde Ajustes.
 - 🗔 **Vive en la bandeja**, con **Pregunta rápida** desde cualquier sitio (`Ctrl+Alt+G`) y un aviso cuando una respuesta está lista.
@@ -48,6 +49,7 @@ Descárgalo desde la página de [Releases](https://github.com/Ziahes/Golem-AI/re
 - **Instalador** (`Golem-Setup-…-win-x64.exe`): añade Golem al menú Inicio, puede crear un acceso directo en el escritorio,
   arrancarlo con Windows y desinstalarse desde Configuración de Windows.
 - **Portable** (`Golem-…-win-x64.exe`): un único archivo que puedes ejecutar desde cualquier sitio.
+- **Linux** (`Golem-…-linux-x64`): un único archivo. Dale permiso de ejecución con `chmod +x Golem-*-linux-x64` y ábrelo.
 
 ## 🔌 Motores compatibles
 

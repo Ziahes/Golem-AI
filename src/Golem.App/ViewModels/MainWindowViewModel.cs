@@ -826,18 +826,18 @@ public partial class MainWindowViewModel : ViewModelBase
         var ct = _generationCts.Token;
         IsBusy = true;
 
-        // Con carpeta de trabajo, la IA puede pedir herramientas; Golem las ejecuta y la IA sigue.
-        var workspace = WorkspaceFor(conversation);
+        // Con carpeta de trabajo o búsqueda web, la IA puede pedir herramientas; Golem las ejecuta y la IA sigue.
+        var toolbox = ToolboxFor(conversation);
 
         try
         {
             for (var round = 0; ; round++)
             {
-                var tools = workspace is not null && round < MaxToolRounds ? workspace : null;
+                var tools = toolbox is not null && round < MaxToolRounds ? toolbox : null;
                 var reply = await StreamReplyAsync(conversation, connection, model, tools, ct);
-                if (reply.IsError || !reply.HasToolCalls || workspace is null) break;
+                if (reply.IsError || !reply.HasToolCalls || toolbox is null) break;
 
-                await RunToolsAsync(conversation, reply, workspace, ct);
+                await RunToolsAsync(conversation, reply, toolbox, ct);
                 if (ct.IsCancellationRequested) break;
 
                 // Se guarda el progreso entre rondas.
@@ -863,7 +863,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>Pide una respuesta al modelo y la va mostrando según llega.</summary>
     private async Task<MessageViewModel> StreamReplyAsync(ConversationViewModel conversation,
-        ConnectionProfile connection, string model, WorkspaceTools? workspace, CancellationToken ct)
+        ConnectionProfile connection, string model, AgentToolbox? toolbox, CancellationToken ct)
     {
         var history = BuildHistory(conversation);
         var reply = new MessageViewModel(ChatRole.Assistant, string.Empty) { IsStreaming = true };
@@ -883,8 +883,10 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             var provider = ProviderFactory.Create(connection, Http);
+            // Los modelos que ya dijeron que no admiten herramientas no las vuelven a recibir.
+            var offerTools = toolbox is not null && !_modelsWithoutTools.Contains(ModelKey(connection, model));
             var options = new GenerationOptions(_settings.Temperature, _settings.ContextSize,
-                workspace is null ? null : WorkspaceTools.Definitions);
+                offerTools ? toolbox!.Definitions : null);
 
             await foreach (var chunk in provider.StreamChatAsync(model, history, options, stats, ct))
             {
@@ -898,7 +900,8 @@ public partial class MainWindowViewModel : ViewModelBase
             if (stats.ToolCalls.Count > 0)
                 reply.ToolCalls = stats.ToolCalls.ToList();
 
-            if (stats.ToolsUnsupported && workspace is not null)
+            if (stats.ToolsUnsupported) _modelsWithoutTools.Add(ModelKey(connection, model));
+            if (toolbox is not null && (stats.ToolsUnsupported || !offerTools))
                 reply.Content = (reply.Content.TrimEnd() + "\n\n_" + Loc.T("ToolsUnsupported") + "_").TrimStart();
 
             if (string.IsNullOrWhiteSpace(reply.Content) && !reply.HasToolCalls)
@@ -949,11 +952,32 @@ public partial class MainWindowViewModel : ViewModelBase
 
     // ───────────────────────── Carpeta de trabajo y herramientas ─────────────────────────
 
+    /// <summary>Modelos que han respondido que no admiten herramientas (durante esta sesión).</summary>
+    private readonly HashSet<string> _modelsWithoutTools = new();
+
+    private static string ModelKey(ConnectionProfile connection, string model) => connection.Id + "|" + model;
+
     /// <summary>Herramientas de la carpeta de trabajo de la conversación (si tiene y sigue existiendo).</summary>
     private static WorkspaceTools? WorkspaceFor(ConversationViewModel conversation) =>
         conversation.HasWorkspace && Directory.Exists(conversation.WorkspaceFolder)
             ? new WorkspaceTools(conversation.WorkspaceFolder!)
             : null;
+
+    /// <summary>Todas las herramientas de la conversación, o null si no tiene ninguna.</summary>
+    private static AgentToolbox? ToolboxFor(ConversationViewModel conversation)
+    {
+        var workspace = WorkspaceFor(conversation);
+        var web = conversation.WebAccess ? new WebTools(Http) : null;
+        return workspace is null && web is null ? null : new AgentToolbox(workspace, web);
+    }
+
+    [RelayCommand]
+    private void ToggleWebAccess()
+    {
+        if (SelectedConversation is not { } conversation) return;
+        conversation.WebAccess = !conversation.WebAccess;
+        SaveIfStarted(conversation);
+    }
 
     /// <summary>La vista elige la carpeta con el selector del sistema y la pasa aquí.</summary>
     public void SetWorkspace(string path)
@@ -973,11 +997,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>Ejecuta las herramientas que pidió la IA, pidiendo permiso si hace falta.</summary>
     private async Task RunToolsAsync(ConversationViewModel conversation, MessageViewModel reply,
-        WorkspaceTools workspace, CancellationToken ct)
+        AgentToolbox toolbox, CancellationToken ct)
     {
         foreach (var call in reply.ToolCalls!)
         {
-            var (display, preview) = DescribeTool(call, workspace);
+            var (display, preview) = DescribeTool(call, toolbox.Workspace);
             var message = new MessageViewModel(ChatRole.Tool, string.Empty)
             {
                 ToolCallId = call.Id,
@@ -998,7 +1022,8 @@ public partial class MainWindowViewModel : ViewModelBase
                 var approved = await message.WaitForApprovalAsync(ct);
                 if (approved)
                 {
-                    result = await Task.Run(() => workspace.Execute(call));
+                    message.IsAwaitingApproval = false;
+                    result = await SafeExecuteAsync(toolbox, call, ct);
                 }
                 else
                 {
@@ -1008,7 +1033,7 @@ public partial class MainWindowViewModel : ViewModelBase
             }
             else
             {
-                result = await Task.Run(() => workspace.Execute(call));
+                result = await SafeExecuteAsync(toolbox, call, ct);
             }
 
             message.ToolPreview = null;
@@ -1018,12 +1043,29 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Ejecuta una herramienta sin que un fallo inesperado corte la conversación.</summary>
+    private static async Task<ToolResult> SafeExecuteAsync(AgentToolbox toolbox, ToolCall call, CancellationToken ct)
+    {
+        try
+        {
+            return await toolbox.ExecuteAsync(call, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return new ToolResult(false, "The user stopped the operation.");
+        }
+        catch (Exception ex)
+        {
+            return new ToolResult(false, "Error: " + ex.Message);
+        }
+    }
+
     /// <summary>Texto para el usuario y, en las escrituras, lo que se va a escribir.</summary>
-    private static (string Display, string? Preview) DescribeTool(ToolCall call, WorkspaceTools workspace)
+    private static (string Display, string? Preview) DescribeTool(ToolCall call, WorkspaceTools? workspace)
     {
         var args = new ToolArguments(call.Arguments);
         string Show(string? path) => string.IsNullOrWhiteSpace(path) || path.Trim() is "." or "/" or "\\"
-            ? $"/ ({Path.GetFileName(workspace.Root)})"
+            ? $"/ ({Path.GetFileName(workspace?.Root ?? string.Empty)})"
             : path.Trim();
 
         switch (call.Name)
@@ -1038,7 +1080,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 var exists = false;
                 try
                 {
-                    exists = path is not null && File.Exists(workspace.Resolve(path));
+                    exists = path is not null && workspace is not null && File.Exists(workspace.Resolve(path));
                 }
                 catch
                 {
@@ -1054,6 +1096,21 @@ public partial class MainWindowViewModel : ViewModelBase
                 return ("📁 " + Loc.T("ToolMkdir", Show(args.String("path"))), null);
             case WorkspaceTools.MovePath:
                 return ("🔀 " + Loc.T("ToolMove", Show(args.String("source")), Show(args.String("destination"))), null);
+            case WorkspaceTools.SearchFiles:
+                return ("🔎 " + Loc.T("ToolSearchFiles", args.String("query") ?? string.Empty), null);
+            case WorkspaceTools.RunCommand:
+            {
+                var command = args.String("command") ?? string.Empty;
+                var firstLine = command.ReplaceLineEndings("\n").Split('\n')[0];
+                if (firstLine.Length > 80) firstLine = firstLine[..80] + "…";
+                return ("⌨️ " + Loc.T("ToolRunCommand", WorkspaceTools.ShellName, firstLine), command);
+            }
+            case WebTools.WebSearch:
+                return ("🌐 " + Loc.T("ToolWebSearch", args.String("query") ?? string.Empty), null);
+            case WebTools.GetWeather:
+                return ("🌦️ " + Loc.T("ToolWeather", args.String("place") ?? string.Empty), null);
+            case WebTools.FetchUrl:
+                return ("🔗 " + Loc.T("ToolFetchUrl", args.String("url") ?? string.Empty), null);
             case WorkspaceTools.DeletePath:
                 return ("🗑️ " + Loc.T("ToolDelete", Show(args.String("path"))), null);
             default:
@@ -1287,9 +1344,9 @@ public partial class MainWindowViewModel : ViewModelBase
             history.Add(new ChatMessage(ChatRole.System,
                 Loc.T("SummaryPreamble") + "\n\n" + conversation.Messages[lastSummary].Content));
 
-        // Con carpeta de trabajo, la IA sabe que puede usar las herramientas de archivos.
-        if (WorkspaceFor(conversation) is { } workspace)
-            history.Add(new ChatMessage(ChatRole.System, workspace.SystemInstructions));
+        // Con herramientas, la IA sabe que puede usarlas (archivos, comandos, internet).
+        if (ToolboxFor(conversation) is { } toolbox)
+            history.Add(new ChatMessage(ChatRole.System, toolbox.SystemInstructions));
 
         history.AddRange(conversation.Messages
             .Skip(lastSummary + 1)
