@@ -69,7 +69,7 @@
     <Setter Property="Padding" Value="16,9" />
   </Style>
   <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#E46A66" />
+    <Setter Property="Background" Value="{DynamicResource DangerHoverBrush}" />
     <Setter Property="Foreground" Value="White" />
   </Style>
 
@@ -151,6 +151,61 @@
   </Style>
   <Style Selector="ListBoxItem:selected Button.delete">
     <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!-- ===== Selector de temas en Ajustes ===== -->
+  <Style Selector="ListBox.themes">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.themes ListBoxItem">
+    <Setter Property="Padding" Value="8" />
+    <Setter Property="Margin" Value="0,0,8,8" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.themes ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="CornerRadius" Value="12" />
+  </Style>
+  <Style Selector="ListBox.themes ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
+  </Style>
+  <Style Selector="ListBox.themes ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource GraniteLightBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource RuneBrush}" />
+  </Style>
+
+  <!-- ===== Herramientas de archivos en el chat ===== -->
+  <Style Selector="Border.tool">
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="Margin" Value="0,3" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="MaxWidth" Value="760" />
+    <Setter Property="Background" Value="{DynamicResource WarmStoneBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource RuneDimBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Border.tool.failed">
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.tool-status">
+    <Setter Property="Margin" Value="0,0,10,0" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource RuneBrush}" />
+  </Style>
+  <Style Selector="Border.tool.failed TextBlock.tool-status">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Border.tool-preview">
+    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Background" Value="{DynamicResource StoneDarkBrush}" />
+  </Style>
+  <!-- Botón de carpeta de trabajo cuando hay una elegida -->
+  <Style Selector="Button.round.active PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource RuneBrush}" />
   </Style>
 
   <!-- ===== Burbujas de chat ===== -->

@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Golem.App.Localization;
 using Golem.App.Markdown;
+using Avalonia.Threading;
 using Golem.Core.Models;
 
 namespace Golem.App.ViewModels;
@@ -25,6 +26,11 @@ public partial class MessageViewModel : ViewModelBase
         _durationSeconds = model.DurationSeconds;
         ContextTokens = model.ContextTokens;
         IsSummary = model.IsSummary;
+        ToolCalls = model.ToolCalls;
+        ToolCallId = model.ToolCallId;
+        ToolName = model.ToolName;
+        _toolDisplay = model.ToolDisplay ?? string.Empty;
+        _isToolError = model.ToolFailed;
     }
 
     public ChatRole Role { get; }
@@ -44,6 +50,70 @@ public partial class MessageViewModel : ViewModelBase
     public IReadOnlyList<Attachment> Attachments { get; }
     public bool HasAttachments => Attachments.Count > 0;
 
+    // ───────────── Herramientas (archivos) ─────────────
+
+    /// <summary>Respuestas de la IA: herramientas que pidió usar.</summary>
+    public List<ToolCall>? ToolCalls { get; set; }
+    public bool HasToolCalls => ToolCalls is { Count: > 0 };
+
+    /// <summary>Mensajes de herramienta: a qué petición responden y qué herramienta es.</summary>
+    public string? ToolCallId { get; init; }
+    public string? ToolName { get; init; }
+
+    public bool IsTool => Role == ChatRole.Tool;
+
+    /// <summary>Lo que ve el usuario, p. ej. "Crear archivo notas.md".</summary>
+    [ObservableProperty]
+    private string _toolDisplay = string.Empty;
+
+    /// <summary>Contenido que se va a escribir (se enseña al pedir permiso).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasToolPreview))]
+    private string? _toolPreview;
+
+    public bool HasToolPreview => IsAwaitingApproval && !string.IsNullOrEmpty(ToolPreview);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToolIcon))]
+    private bool _isToolError;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasToolPreview))]
+    [NotifyPropertyChangedFor(nameof(ToolIcon))]
+    private bool _isAwaitingApproval;
+
+    /// <summary>Se está ejecutando (o esperando) la herramienta.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToolIcon))]
+    private bool _isToolRunning;
+
+    public string ToolIcon => IsAwaitingApproval ? "❔" : IsToolRunning ? "⏳" : IsToolError ? "✕" : "✓";
+
+    private TaskCompletionSource<bool>? _approval;
+
+    /// <summary>Muestra los botones Permitir/Rechazar y espera la respuesta del usuario.</summary>
+    public Task<bool> WaitForApprovalAsync(CancellationToken ct)
+    {
+        _approval = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        IsAwaitingApproval = true;
+        // Si se pulsa Detener mientras espera, cuenta como rechazado.
+        ct.Register(() => Dispatcher.UIThread.Post(() => Answer(false)));
+        return _approval.Task;
+    }
+
+    [RelayCommand]
+    private void Approve() => Answer(true);
+
+    [RelayCommand]
+    private void Reject() => Answer(false);
+
+    private void Answer(bool approved)
+    {
+        IsAwaitingApproval = false;
+        _approval?.TrySetResult(approved);
+        _approval = null;
+    }
+
     public bool IsUser => Role == ChatRole.User;
     public bool IsAssistant => Role == ChatRole.Assistant;
     public string TimeLabel => CreatedAt.ToString("HH:mm");
@@ -51,12 +121,15 @@ public partial class MessageViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowThinking))]
     [NotifyPropertyChangedFor(nameof(ShowMarkdown))]
+    [NotifyPropertyChangedFor(nameof(ShowBubble))]
+    [NotifyPropertyChangedFor(nameof(ShowActions))]
     private string _content;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowThinking))]
     [NotifyPropertyChangedFor(nameof(ShowMarkdown))]
     [NotifyPropertyChangedFor(nameof(ShowActions))]
+    [NotifyPropertyChangedFor(nameof(ShowBubble))]
     private bool _isStreaming;
 
     [ObservableProperty]
@@ -118,7 +191,13 @@ public partial class MessageViewModel : ViewModelBase
     public bool ShowContent => IsUser && !IsEditing;
 
     /// <summary>Botones bajo la respuesta (copiar, regenerar) cuando ya ha terminado.</summary>
-    public bool ShowActions => IsAssistant && !IsStreaming;
+    public bool ShowActions => IsAssistant && !IsStreaming && ShowBubble;
+
+    /// <summary>
+    /// La burbuja se oculta en los mensajes de herramienta (tienen su propia tarjeta) y en las
+    /// respuestas que solo pedían usar herramientas, sin texto.
+    /// </summary>
+    public bool ShowBubble => !IsTool && !(IsAssistant && !IsStreaming && HasToolCalls && string.IsNullOrWhiteSpace(Content));
 
     /// <summary>Botones bajo los mensajes del usuario (copiar, editar).</summary>
     public bool ShowUserActions => IsUser && !IsEditing;
@@ -142,6 +221,11 @@ public partial class MessageViewModel : ViewModelBase
         DurationSeconds = DurationSeconds,
         ContextTokens = ContextTokens,
         IsSummary = IsSummary,
-        Attachments = HasAttachments ? Attachments.ToList() : null
+        Attachments = HasAttachments ? Attachments.ToList() : null,
+        ToolCalls = HasToolCalls ? ToolCalls : null,
+        ToolCallId = ToolCallId,
+        ToolName = ToolName,
+        ToolDisplay = IsTool ? ToolDisplay : null,
+        ToolFailed = IsToolError
     };
 }

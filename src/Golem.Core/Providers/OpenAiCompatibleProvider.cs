@@ -54,14 +54,26 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
     {
         // Se pide al servidor el recuento de tokens; si no lo admite, se repite sin pedirlo.
         var response = await SendChatRequestAsync(model, messages, options, includeUsage: true, ct);
-        if (response.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.UnprocessableEntity)
+        if (IsRejected(response))
         {
             response.Dispose();
             response = await SendChatRequestAsync(model, messages, options, includeUsage: false, ct);
         }
 
+        // Si aún lo rechaza y se ofrecían herramientas, el modelo no las admite: se repite sin ellas.
+        if (IsRejected(response) && options.Tools is { Count: > 0 })
+        {
+            response.Dispose();
+            options = options with { Tools = null };
+            if (stats is not null) stats.ToolsUnsupported = true;
+            response = await SendChatRequestAsync(model, messages, options, includeUsage: false, ct);
+        }
+
         using var _ = response;
         await response.EnsureSuccessWithDetailsAsync(ct);
+
+        // Las herramientas llegan troceadas: se van juntando por su índice.
+        var pendingCalls = new SortedDictionary<int, (string? Id, string? Name, StringBuilder Arguments)>();
 
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         using var reader = new StreamReader(stream, Encoding.UTF8);
@@ -73,12 +85,29 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
 
             var data = line[5..].Trim();
             if (data.Length == 0) continue;
-            if (data == "[DONE]") yield break;
+            if (data == "[DONE]") break;
 
-            var chunk = ParseEvent(data, stats);
+            var chunk = ParseEvent(data, stats, pendingCalls);
             if (!string.IsNullOrEmpty(chunk)) yield return chunk;
         }
+
+        if (stats is not null)
+        {
+            foreach (var (id, name, arguments) in pendingCalls.Values)
+            {
+                if (string.IsNullOrEmpty(name)) continue;
+                stats.ToolCalls.Add(new ToolCall
+                {
+                    Id = string.IsNullOrEmpty(id) ? HttpHelpers.NewToolCallId() : id,
+                    Name = name,
+                    Arguments = arguments.Length == 0 ? "{}" : arguments.ToString()
+                });
+            }
+        }
     }
+
+    private static bool IsRejected(HttpResponseMessage response) =>
+        response.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.UnprocessableEntity;
 
     private async Task<HttpResponseMessage> SendChatRequestAsync(
         string model,
@@ -96,6 +125,8 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
         };
         if (includeUsage)
             payload["stream_options"] = new Dictionary<string, object> { ["include_usage"] = true };
+        if (options.Tools is { Count: > 0 } tools)
+            payload["tools"] = HttpHelpers.ToApiTools(tools);
 
         using var request = CreateRequest(HttpMethod.Post, "chat/completions");
         request.Content = HttpHelpers.JsonBody(payload);
@@ -122,7 +153,20 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
             content = parts;
         }
 
-        return new Dictionary<string, object> { ["role"] = message.Role.ToApiString(), ["content"] = content };
+        var result = new Dictionary<string, object> { ["role"] = message.Role.ToApiString(), ["content"] = content };
+
+        if (message.ToolCalls is { Count: > 0 } calls)
+            result["tool_calls"] = calls.Select(c => new Dictionary<string, object>
+            {
+                ["id"] = c.Id,
+                ["type"] = "function",
+                ["function"] = new Dictionary<string, object> { ["name"] = c.Name, ["arguments"] = c.Arguments }
+            }).ToArray();
+
+        if (message.Role == ChatRole.Tool && message.ToolCallId is not null)
+            result["tool_call_id"] = message.ToolCallId;
+
+        return result;
     }
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string path)
@@ -133,7 +177,8 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
         return request;
     }
 
-    private static string? ParseEvent(string json, GenerationStats? stats)
+    private static string? ParseEvent(string json, GenerationStats? stats,
+        SortedDictionary<int, (string? Id, string? Name, StringBuilder Arguments)> pendingCalls)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -157,8 +202,26 @@ public sealed class OpenAiCompatibleProvider : IChatProvider
             || choices.GetArrayLength() == 0)
             return null;
 
-        return choices[0].TryGetProperty("delta", out var delta)
-            ? delta.GetStringOrNull("content")
-            : null;
+        if (!choices[0].TryGetProperty("delta", out var delta)) return null;
+
+        if (delta.TryGetProperty("tool_calls", out var calls) && calls.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var call in calls.EnumerateArray())
+            {
+                var index = (int)(call.GetInt64OrNull("index") ?? pendingCalls.Count);
+                if (!pendingCalls.TryGetValue(index, out var pending))
+                    pending = (null, null, new StringBuilder());
+
+                pending.Id ??= call.GetStringOrNull("id");
+                if (call.TryGetProperty("function", out var function))
+                {
+                    pending.Name ??= function.GetStringOrNull("name");
+                    pending.Arguments.Append(function.GetStringOrNull("arguments"));
+                }
+                pendingCalls[index] = pending;
+            }
+        }
+
+        return delta.GetStringOrNull("content");
     }
 }

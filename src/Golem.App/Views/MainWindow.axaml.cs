@@ -40,6 +40,7 @@ public partial class MainWindow : Window
         _profileButton = this.FindControl<Button>("ProfileButton")!;
         _profileButton.Click += OnProfileButtonClick;
         this.FindControl<Button>("AttachButton")!.Click += OnAttachButtonClick;
+        this.FindControl<Button>("WorkspaceButton")!.Click += OnWorkspaceButtonClick;
         _searchBox = this.FindControl<TextBox>("SearchBox")!;
         _dropOverlay = this.FindControl<Border>("DropOverlay")!;
         _newFolderBox = this.FindControl<TextBox>("NewFolderBox")!;
@@ -210,6 +211,33 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Abre el selector de archivos y adjunta los elegidos al próximo mensaje.</summary>
+    /// <summary>Elige la carpeta en la que la IA puede trabajar con archivos.</summary>
+    private async void OnWorkspaceButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel?.SelectedConversation is not { } conversation) return;
+
+        try
+        {
+            var start = conversation.HasWorkspace
+                ? await StorageProvider.TryGetFolderFromPathAsync(conversation.WorkspaceFolder!)
+                : null;
+
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = Loc.T("ChooseWorkspaceTitle"),
+                AllowMultiple = false,
+                SuggestedStartLocation = start
+            });
+
+            if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path)
+                _viewModel.SetWorkspace(path);
+        }
+        catch (Exception ex)
+        {
+            _viewModel.ReportError(ex.Message);
+        }
+    }
+
     private async void OnAttachButtonClick(object? sender, RoutedEventArgs e)
     {
         if (_viewModel is null) return;

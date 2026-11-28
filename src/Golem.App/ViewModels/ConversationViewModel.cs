@@ -19,6 +19,7 @@ public partial class ConversationViewModel : ViewModelBase
         ProfileId = model.ProfileId;
         _isPinned = model.IsPinned;
         _folder = model.Folder;
+        _workspaceFolder = model.WorkspaceFolder;
 
         foreach (var message in model.Messages)
             Messages.Add(new MessageViewModel(message));
@@ -84,6 +85,18 @@ public partial class ConversationViewModel : ViewModelBase
     private string? _folder;
 
     public bool HasFolder => !string.IsNullOrEmpty(Folder);
+
+    /// <summary>Carpeta del disco en la que la IA puede trabajar con archivos.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWorkspace))]
+    [NotifyPropertyChangedFor(nameof(WorkspaceName))]
+    private string? _workspaceFolder;
+
+    public bool HasWorkspace => !string.IsNullOrEmpty(WorkspaceFolder);
+
+    public string WorkspaceName => HasWorkspace
+        ? Path.GetFileName(WorkspaceFolder!.TrimEnd('\\', '/')) is { Length: > 0 } name ? name : WorkspaceFolder!
+        : string.Empty;
 
     /// <summary>Clave del grupo en la barra lateral.</summary>
     public string GroupKey => IsPinned ? "pinned" : HasFolder ? "folder:" + Folder : "recent";
@@ -194,8 +207,9 @@ public partial class ConversationViewModel : ViewModelBase
         ProfileId = ProfileId,
         IsPinned = IsPinned,
         Folder = Folder,
+        WorkspaceFolder = WorkspaceFolder,
         Messages = Messages
-            .Where(m => !m.IsError && (!string.IsNullOrEmpty(m.Content) || m.HasAttachments))
+            .Where(m => !m.IsError && (!string.IsNullOrEmpty(m.Content) || m.HasAttachments || m.HasToolCalls))
             .Select(m => m.ToModel())
             .ToList()
     };

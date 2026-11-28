@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Golem.App.Localization;
 using Golem.App.Services;
+using Golem.App.Themes;
 using Golem.Core.Models;
 using Golem.Core.Providers;
 using Golem.Core.Services;
@@ -28,8 +29,9 @@ public partial class MainWindowViewModel : ViewModelBase
         _store = store;
         _settings = _settingsService.Load();
 
-        // El idioma se aplica antes de crear nada que muestre texto.
+        // El idioma y el tema se aplican antes de crear nada que se muestre.
         Loc.Instance.SetLanguage(_settings.Language);
+        ThemeManager.Apply(_settings.Theme);
 
         // Perfiles: la primera vez se crean los predeterminados en el idioma de la interfaz.
         if (_settings.Profiles.Count == 0)
@@ -455,6 +457,14 @@ public partial class MainWindowViewModel : ViewModelBase
 
         foreach (var message in conversation.Messages.Where(m => !string.IsNullOrWhiteSpace(m.Content)))
         {
+            // Herramientas: una línea con lo que hizo Golem.
+            if (message.IsTool)
+            {
+                text.AppendLine();
+                text.AppendLine($"> {(message.IsToolError ? "✕" : "✓")} {message.ToolDisplay}");
+                continue;
+            }
+
             text.AppendLine();
             text.AppendLine("---");
             text.AppendLine();
@@ -803,7 +813,57 @@ public partial class MainWindowViewModel : ViewModelBase
         await GenerateReplyAsync(conversation, connection, SelectedModel);
     }
 
+    /// <summary>Máximo de rondas seguidas de herramientas en una misma respuesta.</summary>
+    private const int MaxToolRounds = 15;
+
     private async Task GenerateReplyAsync(ConversationViewModel conversation, ConnectionProfile connection, string model)
+    {
+        conversation.ConnectionId = connection.Id;
+        conversation.Model = model;
+        MoveToTop(conversation);
+
+        _generationCts = new CancellationTokenSource();
+        var ct = _generationCts.Token;
+        IsBusy = true;
+
+        // Con carpeta de trabajo, la IA puede pedir herramientas; Golem las ejecuta y la IA sigue.
+        var workspace = WorkspaceFor(conversation);
+
+        try
+        {
+            for (var round = 0; ; round++)
+            {
+                var tools = workspace is not null && round < MaxToolRounds ? workspace : null;
+                var reply = await StreamReplyAsync(conversation, connection, model, tools, ct);
+                if (reply.IsError || !reply.HasToolCalls || workspace is null) break;
+
+                await RunToolsAsync(conversation, reply, workspace, ct);
+                if (ct.IsCancellationRequested) break;
+
+                // Se guarda el progreso entre rondas.
+                if (Conversations.Contains(conversation))
+                    TryRun(() => _store.Save(conversation.ToModel()));
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+            _generationCts.Dispose();
+            _generationCts = null;
+
+            conversation.UpdatedAt = DateTime.Now;
+
+            // Si se borró la conversación mientras respondía, no se vuelve a guardar.
+            if (Conversations.Contains(conversation))
+                TryRun(() => _store.Save(conversation.ToModel()));
+
+            UpdateContextUsage();
+        }
+    }
+
+    /// <summary>Pide una respuesta al modelo y la va mostrando según llega.</summary>
+    private async Task<MessageViewModel> StreamReplyAsync(ConversationViewModel conversation,
+        ConnectionProfile connection, string model, WorkspaceTools? workspace, CancellationToken ct)
     {
         var history = BuildHistory(conversation);
         var reply = new MessageViewModel(ChatRole.Assistant, string.Empty) { IsStreaming = true };
@@ -815,13 +875,6 @@ public partial class MainWindowViewModel : ViewModelBase
             QuickReply = reply;
         }
 
-        conversation.ConnectionId = connection.Id;
-        conversation.Model = model;
-        MoveToTop(conversation);
-
-        _generationCts = new CancellationTokenSource();
-        IsBusy = true;
-
         var stats = new GenerationStats();
         var stopwatch = Stopwatch.StartNew();
         TimeSpan? firstChunkAt = null;
@@ -830,9 +883,10 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             var provider = ProviderFactory.Create(connection, Http);
-            var options = new GenerationOptions(_settings.Temperature, _settings.ContextSize);
+            var options = new GenerationOptions(_settings.Temperature, _settings.ContextSize,
+                workspace is null ? null : WorkspaceTools.Definitions);
 
-            await foreach (var chunk in provider.StreamChatAsync(model, history, options, stats, _generationCts.Token))
+            await foreach (var chunk in provider.StreamChatAsync(model, history, options, stats, ct))
             {
                 firstChunkAt ??= stopwatch.Elapsed;
                 chunkCount++;
@@ -841,7 +895,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
             stopwatch.Stop();
 
-            if (string.IsNullOrWhiteSpace(reply.Content))
+            if (stats.ToolCalls.Count > 0)
+                reply.ToolCalls = stats.ToolCalls.ToList();
+
+            if (stats.ToolsUnsupported && workspace is not null)
+                reply.Content = (reply.Content.TrimEnd() + "\n\n_" + Loc.T("ToolsUnsupported") + "_").TrimStart();
+
+            if (string.IsNullOrWhiteSpace(reply.Content) && !reply.HasToolCalls)
             {
                 reply.Content = Loc.T("ReplyEmpty");
             }
@@ -862,11 +922,14 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (stats.PromptTokens is { } promptTokens)
                     reply.ContextTokens = promptTokens + (stats.CompletionTokens ?? chunkCount);
 
-                ReplyCompleted?.Invoke(conversation, reply);
+                // El aviso solo cuando la respuesta es definitiva (no pide más herramientas).
+                if (!reply.HasToolCalls)
+                    ReplyCompleted?.Invoke(conversation, reply);
             }
         }
         catch (OperationCanceledException)
         {
+            reply.ToolCalls = null;
             reply.Content = string.IsNullOrEmpty(reply.Content)
                 ? Loc.T("ReplyStopped")
                 : reply.Content + "\n\n" + Loc.T("ReplyStopped");
@@ -879,18 +942,130 @@ public partial class MainWindowViewModel : ViewModelBase
         finally
         {
             reply.IsStreaming = false;
-            IsBusy = false;
-            _generationCts.Dispose();
-            _generationCts = null;
-
-            conversation.UpdatedAt = DateTime.Now;
-
-            // Si se borró la conversación mientras respondía, no se vuelve a guardar.
-            if (Conversations.Contains(conversation))
-                TryRun(() => _store.Save(conversation.ToModel()));
-
-            UpdateContextUsage();
         }
+
+        return reply;
+    }
+
+    // ───────────────────────── Carpeta de trabajo y herramientas ─────────────────────────
+
+    /// <summary>Herramientas de la carpeta de trabajo de la conversación (si tiene y sigue existiendo).</summary>
+    private static WorkspaceTools? WorkspaceFor(ConversationViewModel conversation) =>
+        conversation.HasWorkspace && Directory.Exists(conversation.WorkspaceFolder)
+            ? new WorkspaceTools(conversation.WorkspaceFolder!)
+            : null;
+
+    /// <summary>La vista elige la carpeta con el selector del sistema y la pasa aquí.</summary>
+    public void SetWorkspace(string path)
+    {
+        if (SelectedConversation is not { } conversation) return;
+        conversation.WorkspaceFolder = path;
+        SaveIfStarted(conversation);
+    }
+
+    [RelayCommand]
+    private void ClearWorkspace()
+    {
+        if (SelectedConversation is not { } conversation) return;
+        conversation.WorkspaceFolder = null;
+        SaveIfStarted(conversation);
+    }
+
+    /// <summary>Ejecuta las herramientas que pidió la IA, pidiendo permiso si hace falta.</summary>
+    private async Task RunToolsAsync(ConversationViewModel conversation, MessageViewModel reply,
+        WorkspaceTools workspace, CancellationToken ct)
+    {
+        foreach (var call in reply.ToolCalls!)
+        {
+            var (display, preview) = DescribeTool(call, workspace);
+            var message = new MessageViewModel(ChatRole.Tool, string.Empty)
+            {
+                ToolCallId = call.Id,
+                ToolName = call.Name,
+                ToolDisplay = display,
+                IsToolRunning = true
+            };
+            conversation.Messages.Add(message);
+
+            ToolResult result;
+            if (ct.IsCancellationRequested)
+            {
+                result = new ToolResult(false, "The user stopped the operation.");
+            }
+            else if (WorkspaceTools.IsModifying(call.Name) && _settings.ConfirmFileChanges)
+            {
+                message.ToolPreview = preview;
+                var approved = await message.WaitForApprovalAsync(ct);
+                if (approved)
+                {
+                    result = await Task.Run(() => workspace.Execute(call));
+                }
+                else
+                {
+                    result = new ToolResult(false, "The user rejected this operation. Do not try it again unless the user asks.");
+                    message.ToolDisplay = $"{display} — {Loc.T("ToolRejected")}";
+                }
+            }
+            else
+            {
+                result = await Task.Run(() => workspace.Execute(call));
+            }
+
+            message.ToolPreview = null;
+            message.Content = result.Output;
+            message.IsToolError = !result.Success;
+            message.IsToolRunning = false;
+        }
+    }
+
+    /// <summary>Texto para el usuario y, en las escrituras, lo que se va a escribir.</summary>
+    private static (string Display, string? Preview) DescribeTool(ToolCall call, WorkspaceTools workspace)
+    {
+        var args = new ToolArguments(call.Arguments);
+        string Show(string? path) => string.IsNullOrWhiteSpace(path) || path.Trim() is "." or "/" or "\\"
+            ? $"/ ({Path.GetFileName(workspace.Root)})"
+            : path.Trim();
+
+        switch (call.Name)
+        {
+            case WorkspaceTools.ListDirectory:
+                return ("📂 " + Loc.T("ToolList", Show(args.String("path"))), null);
+            case WorkspaceTools.ReadFile:
+                return ("📄 " + Loc.T("ToolRead", Show(args.String("path"))), null);
+            case WorkspaceTools.WriteFile:
+            {
+                var path = args.String("path");
+                var exists = false;
+                try
+                {
+                    exists = path is not null && File.Exists(workspace.Resolve(path));
+                }
+                catch
+                {
+                    // Ruta fuera de la carpeta: la herramienta lo rechazará.
+                }
+                var label = exists ? Loc.T("ToolReplace", Show(path)) : Loc.T("ToolCreate", Show(path));
+                return ((exists ? "✏️ " : "📝 ") + label, Truncate(args.String("content")));
+            }
+            case WorkspaceTools.EditFile:
+                return ("✏️ " + Loc.T("ToolEdit", Show(args.String("path"))),
+                    Truncate($"- {args.String("old_text")}\n+ {args.String("new_text")}"));
+            case WorkspaceTools.CreateDirectory:
+                return ("📁 " + Loc.T("ToolMkdir", Show(args.String("path"))), null);
+            case WorkspaceTools.MovePath:
+                return ("🔀 " + Loc.T("ToolMove", Show(args.String("source")), Show(args.String("destination"))), null);
+            case WorkspaceTools.DeletePath:
+                return ("🗑️ " + Loc.T("ToolDelete", Show(args.String("path"))), null);
+            default:
+                return ("🛠️ " + Loc.T("ToolUnknown", call.Name), null);
+        }
+    }
+
+    private static string? Truncate(string? text, int maxLines = 80)
+    {
+        if (string.IsNullOrEmpty(text)) return null;
+        var lines = text.ReplaceLineEndings("\n").Split('\n');
+        return lines.Length <= maxLines ? text : string.Join('\n', lines.Take(maxLines)) + "\n…";
     }
 
     /// <summary>Avisa de que ha terminado una respuesta (para la notificación).</summary>
@@ -1112,13 +1287,25 @@ public partial class MainWindowViewModel : ViewModelBase
             history.Add(new ChatMessage(ChatRole.System,
                 Loc.T("SummaryPreamble") + "\n\n" + conversation.Messages[lastSummary].Content));
 
+        // Con carpeta de trabajo, la IA sabe que puede usar las herramientas de archivos.
+        if (WorkspaceFor(conversation) is { } workspace)
+            history.Add(new ChatMessage(ChatRole.System, workspace.SystemInstructions));
+
         history.AddRange(conversation.Messages
             .Skip(lastSummary + 1)
-            .Where(m => !m.IsSummary && !m.IsError && !m.IsStreaming && (!string.IsNullOrEmpty(m.Content) || m.HasAttachments))
+            .Where(m => !m.IsSummary && !m.IsError && !m.IsStreaming && !m.IsToolRunning
+                        && (!string.IsNullOrEmpty(m.Content) || m.HasAttachments || m.HasToolCalls || m.IsTool))
             .Select(m =>
             {
+                if (m.IsTool)
+                    return new ChatMessage(ChatRole.Tool, m.Content) { ToolCallId = m.ToolCallId, ToolName = m.ToolName };
+
                 var images = m.Attachments.Where(a => a.IsImage).ToList();
-                return new ChatMessage(m.Role, ComposeForModel(m)) { Attachments = images.Count > 0 ? images : null };
+                return new ChatMessage(m.Role, ComposeForModel(m))
+                {
+                    Attachments = images.Count > 0 ? images : null,
+                    ToolCalls = m.HasToolCalls ? m.ToolCalls : null
+                };
             }));
 
         return history;
@@ -1192,7 +1379,9 @@ public partial class MainWindowViewModel : ViewModelBase
             EditableProfiles.Add(new ProfileEditorViewModel(profile));
 
         EditContextSize = ContextOptions.FirstOrDefault(o => o.Value == _settings.ContextSize) ?? ContextOptions[2];
+        EditTheme = ThemeManager.Find(_settings.Theme);
         EditAutoCompact = _settings.AutoCompact;
+        EditConfirmFileChanges = _settings.ConfirmFileChanges;
         EditAutoCompactPercent = _settings.AutoCompactPercent;
         EditKeepInTray = _settings.KeepInTray;
         EditQuickAskHotkey = _settings.QuickAskHotkey;
@@ -1236,8 +1425,28 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(HasUpdate))]
     private UpdateInfo? _availableUpdate;
 
-    public bool HasUpdate => AvailableUpdate is { IsNewer: true };
-    public string UpdateButtonText => AvailableUpdate is null ? string.Empty : Loc.T("UpdateDownload", AvailableUpdate.LatestTag);
+    public bool HasUpdate => AvailableUpdate is { IsNewer: true } && !IsDownloadingUpdate;
+
+    /// <summary>Golem puede actualizarse solo (si no, el botón abre la página de descargas).</summary>
+    private bool CanSelfUpdate => AvailableUpdate is { } update
+                                  && AppUpdater.AssetFor(update, _installKind) is not null;
+
+    public string UpdateButtonText => AvailableUpdate is null
+        ? string.Empty
+        : Loc.T(CanSelfUpdate ? "UpdateInstall" : "UpdateDownload", AvailableUpdate.LatestTag);
+
+    private readonly InstallKind _installKind = AppUpdater.DetectInstallKind();
+    private CancellationTokenSource? _updateCts;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdate))]
+    private bool _isDownloadingUpdate;
+
+    [ObservableProperty]
+    private double _updateProgress;
+
+    /// <summary>La actualización está lista: la app debe lanzarla y cerrarse.</summary>
+    public event Action<Action>? UpdateReadyToInstall;
 
     partial void OnAvailableUpdateChanged(UpdateInfo? value) => OnPropertyChanged(nameof(UpdateButtonText));
 
@@ -1268,7 +1477,54 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private Task OpenUpdateAsync() => LinkHelper.OpenAsync(AvailableUpdate?.ReleaseUrl ?? UpdateChecker.ReleasesUrl);
+    private async Task OpenUpdateAsync()
+    {
+        if (AvailableUpdate is not { } update) return;
+
+        var asset = AppUpdater.AssetFor(update, _installKind);
+        if (asset is null)
+        {
+            // Sin actualización automática posible: se abre la página del release.
+            await LinkHelper.OpenAsync(update.ReleaseUrl);
+            return;
+        }
+
+        IsDownloadingUpdate = true;
+        UpdateProgress = 0;
+        UpdateStatus = Loc.T("UpdateDownloading", 0);
+        _updateCts = new CancellationTokenSource();
+
+        try
+        {
+            var destination = AppUpdater.DownloadPathFor(asset, _installKind);
+            var progress = new Progress<double>(value =>
+            {
+                UpdateProgress = value * 100;
+                UpdateStatus = Loc.T("UpdateDownloading", (int)(value * 100));
+            });
+            await AppUpdater.DownloadAsync(Http, asset, destination, progress, _updateCts.Token);
+
+            UpdateStatus = Loc.T("UpdateInstalling");
+            UpdateReadyToInstall?.Invoke(() => AppUpdater.Launch(destination, _installKind));
+        }
+        catch (OperationCanceledException)
+        {
+            UpdateStatus = Loc.T("UpdateCancelled");
+        }
+        catch (Exception ex)
+        {
+            UpdateStatus = Loc.T("UpdateFailed", ex.Message);
+        }
+        finally
+        {
+            IsDownloadingUpdate = false;
+            _updateCts?.Dispose();
+            _updateCts = null;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelUpdate() => _updateCts?.Cancel();
 
     public ObservableCollection<ProfileEditorViewModel> EditableProfiles { get; } = new();
 
@@ -1277,6 +1533,18 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool _editAutoCompact;
+
+    [ObservableProperty]
+    private bool _editConfirmFileChanges = true;
+
+    /// <summary>Tema elegido en Ajustes (se aplica al momento para verlo).</summary>
+    [ObservableProperty]
+    private GolemThemeInfo? _editTheme;
+
+    partial void OnEditThemeChanged(GolemThemeInfo? value)
+    {
+        if (value is not null && IsSettingsOpen) ThemeManager.Apply(value.Id);
+    }
 
     [ObservableProperty]
     private double _editAutoCompactPercent;
@@ -1310,7 +1578,12 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void CancelSettings() => IsSettingsOpen = false;
+    private void CancelSettings()
+    {
+        // El tema se prueba en vivo: al cancelar se vuelve al guardado.
+        ThemeManager.Apply(_settings.Theme);
+        IsSettingsOpen = false;
+    }
 
     [RelayCommand]
     private void AddConnection() =>
@@ -1355,6 +1628,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _settings.ContextSize = EditContextSize.Value;
         _settings.AutoCompact = EditAutoCompact;
+        _settings.ConfirmFileChanges = EditConfirmFileChanges;
+        _settings.Theme = EditTheme?.Id ?? ThemeManager.DefaultId;
         _settings.AutoCompactPercent = (int)Math.Round(EditAutoCompactPercent);
         _settings.KeepInTray = EditKeepInTray;
         _settings.QuickAskHotkey = EditQuickAskHotkey;

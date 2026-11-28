@@ -39,6 +39,12 @@ public sealed class AppSettings
     /// <summary>Grupos de la barra lateral que el usuario ha plegado ("pinned", "recent" o "folder:Nombre").</summary>
     public List<string> CollapsedGroups { get; set; } = new();
 
+    /// <summary>Pedir permiso antes de que la IA cree, modifique, mueva o borre archivos.</summary>
+    public bool ConfirmFileChanges { get; set; } = true;
+
+    /// <summary>Tema de colores: granite, obsidian, marble, moss o glacier.</summary>
+    public string Theme { get; set; } = "granite";
+
     public static AppSettings CreateDefault()
     {
         var settings = new AppSettings();

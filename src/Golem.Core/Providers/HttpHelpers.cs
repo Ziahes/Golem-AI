@@ -61,6 +61,43 @@ internal static class HttpHelpers
         };
     }
 
+    /// <summary>Herramientas en el formato que esperan Ollama y OpenAI.</summary>
+    public static object[] ToApiTools(IEnumerable<Golem.Core.Models.ToolDefinition> tools) => tools
+        .Select(t => (object)new Dictionary<string, object>
+        {
+            ["type"] = "function",
+            ["function"] = new Dictionary<string, object>
+            {
+                ["name"] = t.Name,
+                ["description"] = t.Description,
+                ["parameters"] = t.Parameters
+            }
+        })
+        .ToArray();
+
+    /// <summary>¿El error indica que el modelo no admite herramientas?</summary>
+    public static bool IsToolsUnsupported(HttpRequestException ex) =>
+        ex.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.UnprocessableEntity
+            or System.Net.HttpStatusCode.InternalServerError
+        && ex.Message.Contains("tool", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Convierte el JSON de argumentos en un objeto que se serializa tal cual.</summary>
+    public static JsonElement ParseArguments(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json);
+            return doc.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            using var empty = JsonDocument.Parse("{}");
+            return empty.RootElement.Clone();
+        }
+    }
+
+    public static string NewToolCallId() => "call_" + Guid.NewGuid().ToString("N")[..12];
+
     public static string? GetStringOrNull(this JsonElement element, string property) =>
         element.ValueKind == JsonValueKind.Object
         && element.TryGetProperty(property, out var value)

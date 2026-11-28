@@ -29,5 +29,8 @@ public sealed class Conversation
     /// <summary>Carpeta en la que está agrupada (null = sin carpeta).</summary>
     public string? Folder { get; set; }
 
+    /// <summary>Carpeta del disco en la que la IA puede trabajar con archivos (null = sin acceso).</summary>
+    public string? WorkspaceFolder { get; set; }
+
     public List<ChatMessage> Messages { get; set; } = new();
 }

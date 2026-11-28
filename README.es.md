@@ -32,9 +32,12 @@ Tus conversaciones no salen de tu máquina.
 - 💬 **Historial de conversaciones** guardado en disco, con buscador, renombrar, duplicar y exportar a Markdown.
 - 📌 **Conversaciones fijadas y carpetas** para tener la barra lateral ordenada.
 - 📏 **Control del contexto**: elige el tamaño del contexto, mira cuánto está en uso y compacta las conversaciones largas en un resumen.
+- 🛠️ **Trabaja con tus archivos**: asigna una carpeta a una conversación y el modelo podrá crear, editar, mover y borrar archivos en ella, con tu permiso.
+- 🎨 **Temas**: Granito, Obsidiana, Mármol, Musgo y Glaciar.
+- ⬆️ **Actualización en un clic** desde Ajustes.
 - 🗔 **Vive en la bandeja**, con **Pregunta rápida** desde cualquier sitio (`Ctrl+Alt+G`) y un aviso cuando una respuesta está lista.
 - 🌍 **Bilingüe**: interfaz en español e inglés, con cambio de idioma al instante.
-- ⚙️ **Ajustes**: conexiones ilimitadas, instrucciones del sistema, temperatura y búsqueda de actualizaciones.
+- ⚙️ **Ajustes**: conexiones ilimitadas, instrucciones del sistema, temperatura y más.
 - ⌨️ **Atajos de teclado** para todo lo que haces a menudo.
 - 🪨 **Interfaz oscura** de piedra y runas, hecha con Avalonia.
 

@@ -53,14 +53,22 @@ public sealed class OllamaProvider : IChatProvider
             ["messages"] = messages.Select(ToOllamaMessage).ToArray(),
             ["options"] = BuildOptions(options)
         };
+        if (options.Tools is { Count: > 0 } tools)
+            payload["tools"] = HttpHelpers.ToApiTools(tools);
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/api/chat")
+        HttpResponseMessage response;
+        try
         {
-            Content = HttpHelpers.JsonBody(payload)
-        };
-
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-        await response.EnsureSuccessWithDetailsAsync(ct);
+            response = await SendAsync(payload, ct);
+        }
+        catch (HttpRequestException ex) when (payload.ContainsKey("tools") && HttpHelpers.IsToolsUnsupported(ex))
+        {
+            // El modelo no sabe usar herramientas: se responde sin ellas.
+            payload.Remove("tools");
+            if (stats is not null) stats.ToolsUnsupported = true;
+            response = await SendAsync(payload, ct);
+        }
+        using var _ = response;
 
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         using var reader = new StreamReader(stream, Encoding.UTF8);
@@ -73,6 +81,26 @@ public sealed class OllamaProvider : IChatProvider
             var (chunk, done) = ParseLine(line, stats);
             if (!string.IsNullOrEmpty(chunk)) yield return chunk;
             if (done) yield break;
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(Dictionary<string, object?> payload, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/api/chat")
+        {
+            Content = HttpHelpers.JsonBody(payload)
+        };
+
+        var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        try
+        {
+            await response.EnsureSuccessWithDetailsAsync(ct);
+            return response;
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
         }
     }
 
@@ -94,6 +122,19 @@ public sealed class OllamaProvider : IChatProvider
         var images = message.Attachments?.Where(a => a.IsImage).Select(a => a.ImageBase64!).ToArray();
         if (images is { Length: > 0 }) result["images"] = images;
 
+        if (message.ToolCalls is { Count: > 0 } calls)
+            result["tool_calls"] = calls.Select(c => new Dictionary<string, object>
+            {
+                ["function"] = new Dictionary<string, object>
+                {
+                    ["name"] = c.Name,
+                    ["arguments"] = HttpHelpers.ParseArguments(c.Arguments)
+                }
+            }).ToArray();
+
+        if (message.Role == ChatRole.Tool && message.ToolName is not null)
+            result["tool_name"] = message.ToolName;
+
         return result;
     }
 
@@ -107,7 +148,32 @@ public sealed class OllamaProvider : IChatProvider
 
         string? chunk = null;
         if (root.TryGetProperty("message", out var message))
+        {
             chunk = message.GetStringOrNull("content");
+
+            // Herramientas que pide el modelo (los argumentos llegan como objeto JSON).
+            if (stats is not null
+                && message.TryGetProperty("tool_calls", out var calls)
+                && calls.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var call in calls.EnumerateArray())
+                {
+                    if (!call.TryGetProperty("function", out var function)) continue;
+                    var name = function.GetStringOrNull("name");
+                    if (string.IsNullOrEmpty(name)) continue;
+
+                    var arguments = function.TryGetProperty("arguments", out var args)
+                        ? args.ValueKind == JsonValueKind.String ? args.GetString() ?? "{}" : args.GetRawText()
+                        : "{}";
+                    stats.ToolCalls.Add(new ToolCall
+                    {
+                        Id = call.GetStringOrNull("id") ?? HttpHelpers.NewToolCallId(),
+                        Name = name,
+                        Arguments = arguments
+                    });
+                }
+            }
+        }
 
         var done = root.TryGetProperty("done", out var d) && d.ValueKind == JsonValueKind.True;
 

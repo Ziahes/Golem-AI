@@ -25,6 +25,21 @@ public sealed class ChatMessage
     /// </summary>
     public bool IsSummary { get; set; }
 
+    /// <summary>Herramientas que la IA pidió usar en esta respuesta.</summary>
+    public List<ToolCall>? ToolCalls { get; set; }
+
+    /// <summary>Mensajes de herramienta: a qué petición responden.</summary>
+    public string? ToolCallId { get; set; }
+
+    /// <summary>Mensajes de herramienta: nombre de la herramienta.</summary>
+    public string? ToolName { get; set; }
+
+    /// <summary>Mensajes de herramienta: descripción que ve el usuario (p. ej. "Creó notas.md").</summary>
+    public string? ToolDisplay { get; set; }
+
+    /// <summary>Mensajes de herramienta: la operación falló o se rechazó.</summary>
+    public bool ToolFailed { get; set; }
+
     public ChatMessage()
     {
     }

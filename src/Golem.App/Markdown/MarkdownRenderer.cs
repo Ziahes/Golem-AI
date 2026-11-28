@@ -30,15 +30,15 @@ public static class MarkdownRenderer
 
     private static readonly FontFamily MonoFont = new("Cascadia Code, Cascadia Mono, Consolas, Menlo, monospace");
 
-    private static readonly IBrush TextBrush = new SolidColorBrush(Color.Parse("#E6E2DA"));
-    private static readonly IBrush MutedBrush = new SolidColorBrush(Color.Parse("#9A968E"));
-    private static readonly IBrush RuneBrush = new SolidColorBrush(Color.Parse("#E8A33D"));
-    private static readonly IBrush RuneDimBrush = new SolidColorBrush(Color.Parse("#B5792A"));
-    private static readonly IBrush InlineCodeBackground = new SolidColorBrush(Color.Parse("#3A3E45"));
-    private static readonly IBrush CodeBlockBackground = new SolidColorBrush(Color.Parse("#17191C"));
-    private static readonly IBrush CodeHeaderBackground = new SolidColorBrush(Color.Parse("#202327"));
-    private static readonly IBrush LineBrush = new SolidColorBrush(Color.Parse("#45494F"));
-    private static readonly IBrush TableHeaderBackground = new SolidColorBrush(Color.Parse("#33373D"));
+    private static IBrush TextBrush => Golem.App.Themes.ThemeManager.Brush("TextPrimaryBrush");
+    private static IBrush MutedBrush => Golem.App.Themes.ThemeManager.Brush("TextMutedBrush");
+    private static IBrush RuneBrush => Golem.App.Themes.ThemeManager.Brush("RuneBrush");
+    private static IBrush RuneDimBrush => Golem.App.Themes.ThemeManager.Brush("RuneDimBrush");
+    private static IBrush InlineCodeBackground => Golem.App.Themes.ThemeManager.Brush("InlineCodeBrush");
+    private static IBrush CodeBlockBackground => Golem.App.Themes.ThemeManager.Brush("CodeBlockBrush");
+    private static IBrush CodeHeaderBackground => Golem.App.Themes.ThemeManager.Brush("CodeHeaderBrush");
+    private static IBrush LineBrush => Golem.App.Themes.ThemeManager.Brush("SlateBrush");
+    private static IBrush TableHeaderBackground => Golem.App.Themes.ThemeManager.Brush("GraniteLightBrush");
 
     private const double BodySize = 14;
 

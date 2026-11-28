@@ -51,6 +51,7 @@ public partial class App : Application
             _mainWindow.Closing += OnMainWindowClosing;
             _viewModel.ReplyCompleted += OnReplyCompleted;
             _viewModel.SettingsSaved += (_, _) => ApplySystemSettings();
+            _viewModel.UpdateReadyToInstall += OnUpdateReady;
 
             ApplySystemSettings();
         }
@@ -149,6 +150,22 @@ public partial class App : Application
         }
 
         _quickAskWindow.ShowAndFocus();
+    }
+
+    /// <summary>Lanza la nueva versión (instalador o ejecutable) y cierra esta.</summary>
+    private void OnUpdateReady(Action launch)
+    {
+        if (_viewModel is null) return;
+        try
+        {
+            _viewModel.SaveAll();
+            launch();
+            ExitApplication();
+        }
+        catch (Exception ex)
+        {
+            _viewModel.UpdateStatus = Loc.T("UpdateFailed", ex.Message);
+        }
     }
 
     private void ExitApplication()

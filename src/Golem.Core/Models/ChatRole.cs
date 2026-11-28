@@ -5,7 +5,9 @@ public enum ChatRole
 {
     System,
     User,
-    Assistant
+    Assistant,
+    /// <summary>Resultado de una herramienta que pidió la IA (por ejemplo, leer un archivo).</summary>
+    Tool
 }
 
 public static class ChatRoleExtensions
@@ -16,6 +18,7 @@ public static class ChatRoleExtensions
         ChatRole.System => "system",
         ChatRole.User => "user",
         ChatRole.Assistant => "assistant",
+        ChatRole.Tool => "tool",
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, null)
     };
 }

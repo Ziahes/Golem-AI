@@ -32,9 +32,12 @@ Your conversations never leave your computer.
 - 💬 **Conversation history** saved to disk, with search, rename, duplicate and Markdown export.
 - 📌 **Pinned conversations and folders** to keep the sidebar organized.
 - 📏 **Context control**: choose the context size, see how much is used and compact long conversations into a summary.
+- 🛠️ **Works with your files**: give a conversation a folder and the model can create, edit, move and delete files in it, with your approval.
+- 🎨 **Themes**: Granite, Obsidian, Marble, Moss and Glacier.
+- ⬆️ **One-click updates** from Settings.
 - 🗔 **Lives in the tray**, with **Quick ask** from anywhere (`Ctrl+Alt+G`) and a notice when an answer is ready.
 - 🌍 **Bilingual**: English and Spanish interface, switchable instantly.
-- ⚙️ **Settings**: unlimited connections, system instructions, temperature and update checks.
+- ⚙️ **Settings**: unlimited connections, system instructions, temperature and more.
 - ⌨️ **Keyboard shortcuts** for everything you do often.
 - 🪨 **Dark stone-and-rune interface**, built with Avalonia.
 

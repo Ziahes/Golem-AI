@@ -9,6 +9,29 @@ Todos los cambios relevantes de Golem se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.8.0] - 2026-11-28
+
+### Añadido
+
+- **Carpetas de trabajo**: asigna una carpeta a una conversación con el nuevo botón de la
+  carpeta junto al cuadro de escritura y el modelo podrá listar, leer, crear, editar, mover,
+  renombrar y borrar archivos dentro de ella mediante herramientas (Ollama y servidores
+  compatibles con OpenAI). Cada operación aparece en el chat como una tarjeta; los cambios
+  muestran una vista previa con los botones Permitir / Rechazar. Lo borrado va a la papelera y
+  las rutas fuera de la carpeta siempre se rechazan.
+- Nueva sección **Archivos** en Ajustes → Comportamiento para elegir si los cambios en archivos
+  necesitan permiso.
+- **Actualización en un clic**: cuando hay una versión nueva, Golem la descarga con una barra de
+  progreso, la instala (en silencio con el instalador, o cambiando el ejecutable en la versión
+  portable) y vuelve a abrirse.
+- **Temas**: Granito, Obsidiana, Mármol (claro), Musgo y Glaciar, con vista previa al momento
+  desde Ajustes → General.
+
+### Cambiado
+
+- Los modelos que no admiten herramientas lo indican en su respuesta cuando hay una carpeta de
+  trabajo.
+
 ## [0.7.0] - 2026-11-28
 
 ### Añadido
@@ -167,6 +190,7 @@ independiente del motor y centrado en la privacidad.
 - Se fuerza `Tmds.DBus.Protocol` 0.21.3 para corregir la vulnerabilidad
   [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) heredada de Avalonia.
 
+[0.8.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.5.0

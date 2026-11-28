@@ -10,11 +10,11 @@ namespace Golem.App.Markdown;
 /// </summary>
 public static class SyntaxHighlighter
 {
-    private static readonly IBrush PlainBrush = new SolidColorBrush(Color.Parse("#E6E2DA"));
-    private static readonly IBrush KeywordBrush = new SolidColorBrush(Color.Parse("#E8A33D"));
-    private static readonly IBrush StringBrush = new SolidColorBrush(Color.Parse("#A8C98A"));
-    private static readonly IBrush CommentBrush = new SolidColorBrush(Color.Parse("#7D7A72"));
-    private static readonly IBrush NumberBrush = new SolidColorBrush(Color.Parse("#D98E5B"));
+    private static IBrush PlainBrush => Golem.App.Themes.ThemeManager.Brush("TextPrimaryBrush");
+    private static IBrush KeywordBrush => Golem.App.Themes.ThemeManager.Brush("RuneBrush");
+    private static IBrush StringBrush => Golem.App.Themes.ThemeManager.Brush("SyntaxStringBrush");
+    private static IBrush CommentBrush => Golem.App.Themes.ThemeManager.Brush("SyntaxCommentBrush");
+    private static IBrush NumberBrush => Golem.App.Themes.ThemeManager.Brush("SyntaxNumberBrush");
 
     // Comentarios con // y /* */ (C#, JS, Java, C, Go, Rust...)
     private static readonly Regex SlashTokens = new(

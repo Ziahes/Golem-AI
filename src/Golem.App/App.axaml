@@ -19,6 +19,15 @@
     <SolidColorBrush x:Key="DangerBrush" Color="#D9534F" />
     <SolidColorBrush x:Key="OnlineBrush" Color="#6DBE6D" />
     <SolidColorBrush x:Key="OverlayBrush" Color="#CC101214" />
+    <SolidColorBrush x:Key="DangerHoverBrush" Color="#E46A66" />
+    <SolidColorBrush x:Key="InlineCodeBrush" Color="#3A3E45" />
+    <SolidColorBrush x:Key="CodeBlockBrush" Color="#17191C" />
+    <SolidColorBrush x:Key="CodeHeaderBrush" Color="#202327" />
+    <SolidColorBrush x:Key="SyntaxStringBrush" Color="#A8C98A" />
+    <SolidColorBrush x:Key="SyntaxCommentBrush" Color="#7D7A72" />
+    <SolidColorBrush x:Key="SyntaxNumberBrush" Color="#D98E5B" />
+    <SolidColorBrush x:Key="RuneTintBrush" Color="#33E8A33D" />
+    <SolidColorBrush x:Key="DropOverlayBrush" Color="#B31C1E21" />
 
     <!-- Esquinas suaves: piedra pulida -->
     <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
@@ -29,6 +38,7 @@
     <FluentTheme>
       <FluentTheme.Palettes>
         <ColorPaletteResources x:Key="Dark" Accent="#E8A33D" />
+        <ColorPaletteResources x:Key="Light" Accent="#B86E12" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="avares://Golem/Themes/GolemTheme.axaml" />

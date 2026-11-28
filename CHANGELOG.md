@@ -9,6 +9,26 @@ All notable changes to Golem are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-11-28
+
+### Added
+
+- **Workspace folders**: give a conversation a folder with the new folder button next to the
+  message box, and the model can list, read, create, edit, move, rename and delete files inside
+  it through tool calling (Ollama and OpenAI-compatible servers). Every operation appears in the
+  chat as a card; changes show a preview with Allow / Reject buttons. Deleted files go to the
+  recycle bin, and paths outside the folder are always refused.
+- New **Files** section in Settings → Behavior to choose whether file changes need approval.
+- **One-click updates**: when a new version is available, Golem downloads it with a progress bar,
+  installs it (silently with the installer, or by swapping the executable in the portable
+  version) and reopens itself.
+- **Themes**: Granite, Obsidian, Marble (light), Moss and Glacier, previewed live from
+  Settings → General.
+
+### Changed
+
+- Models that don't support tools now say so in their reply when a workspace folder is set.
+
 ## [0.7.0] - 2026-11-28
 
 ### Added
@@ -160,6 +180,7 @@ for local AI models.
 - `Tmds.DBus.Protocol` is pinned to 0.21.3 to fix vulnerability
   [GHSA-xrw6-gwf8-vvr9](https://github.com/advisories/GHSA-xrw6-gwf8-vvr9) inherited from Avalonia.
 
+[0.8.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Ziahes/Golem-AI/releases/tag/v0.5.0
