@@ -9,6 +9,9 @@
 <h1 align="center">GOLEM</h1>
 <p align="center"><b>Your local AI, forged in stone.</b><br/>Solid. Local. Yours.</p>
 
+
+https://github.com/user-attachments/assets/bd93455f-fc1d-4839-8f00-3b6716b52039
+
 ---
 
 Golem is a desktop app for chatting with **AI models that run on your own machine**.
